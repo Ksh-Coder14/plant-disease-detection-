@@ -1,0 +1,56 @@
+INTERNAL TEST SET
+                                                    precision    recall  f1-score   support
+
+                                Apple___Apple_scab       0.98      0.97      0.97        94
+                                 Apple___Black_rot       0.99      0.99      0.99        93
+                          Apple___Cedar_apple_rust       1.00      1.00      1.00        41
+                                   Apple___healthy       0.99      0.99      0.99       246
+                               Blueberry___healthy       1.00      1.00      1.00       226
+          Cherry_(including_sour)___Powdery_mildew       1.00      0.99      1.00       158
+                 Cherry_(including_sour)___healthy       0.99      0.99      0.99       128
+Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot       0.81      0.95      0.87        77
+                       Corn_(maize)___Common_rust_       1.00      1.00      1.00       179
+               Corn_(maize)___Northern_Leaf_Blight       0.97      0.89      0.93       147
+                            Corn_(maize)___healthy       1.00      0.99      1.00       174
+                                 Grape___Black_rot       0.94      0.99      0.96       177
+                      Grape___Esca_(Black_Measles)       0.99      0.95      0.97       207
+        Grape___Leaf_blight_(Isariopsis_Leaf_Spot)       0.97      0.99      0.98       162
+                                   Grape___healthy       0.89      1.00      0.94        64
+          Orange___Haunglongbing_(Citrus_greening)       1.00      1.00      1.00       826
+                            Peach___Bacterial_spot       1.00      0.99      1.00       344
+                                   Peach___healthy       0.95      1.00      0.97        54
+                     Pepper,_bell___Bacterial_spot       1.00      0.99      0.99       150
+                            Pepper,_bell___healthy       0.99      1.00      0.99       222
+                             Potato___Early_blight       0.99      0.98      0.99       150
+                              Potato___Late_blight       0.95      0.96      0.95       150
+                                  Potato___healthy       0.96      0.96      0.96        23
+                               Raspberry___healthy       1.00      1.00      1.00        55
+                                 Soybean___healthy       1.00      0.99      1.00       764
+                           Squash___Powdery_mildew       1.00      0.99      0.99       275
+                          Strawberry___Leaf_scorch       1.00      0.96      0.98       167
+                              Strawberry___healthy       1.00      1.00      1.00        68
+                           Tomato___Bacterial_spot       0.93      0.97      0.95       319
+                             Tomato___Early_blight       0.90      0.80      0.85       150
+                              Tomato___Late_blight       0.96      0.91      0.94       287
+                                Tomato___Leaf_Mold       0.91      0.95      0.93       143
+                       Tomato___Septoria_leaf_spot       0.95      0.89      0.92       265
+     Tomato___Spider_mites Two-spotted_spider_mite       0.93      0.90      0.92       252
+                              Tomato___Target_Spot       0.78      0.93      0.85       211
+            Tomato___Tomato_Yellow_Leaf_Curl_Virus       1.00      0.97      0.98       803
+                      Tomato___Tomato_mosaic_virus       0.95      0.98      0.96        56
+                                  Tomato___healthy       0.94      0.99      0.96       239
+
+                                          accuracy                           0.97      8146
+                                         macro avg       0.96      0.97      0.97      8146
+                                      weighted avg       0.97      0.97      0.97      8146
+
+
+PLANTDOC EXTERNAL SET
+                   precision    recall  f1-score   support
+
+Grape___Black_rot       0.80      0.50      0.62         8
+  Grape___healthy       0.79      0.92      0.85        12
+
+        micro avg       0.79      0.75      0.77        20
+        macro avg       0.79      0.71      0.73        20
+     weighted avg       0.79      0.75      0.75        20

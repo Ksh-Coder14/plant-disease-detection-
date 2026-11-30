@@ -1,0 +1,63 @@
+{
+  "method": "PlantDoc grape training images plus balanced PlantVillage replay",
+  "plantdoc_classes": [
+    "Grape___Black_rot",
+    "Grape___healthy"
+  ],
+  "plantdoc_train_images": 91,
+  "plantdoc_validation_images": 22,
+  "plantvillage_replay_images": 2432,
+  "epochs_completed": 6,
+  "plantdoc_validation": {
+    "images": 22,
+    "accuracy": 0.8636363636363636,
+    "per_class": {
+      "Grape___Black_rot": {
+        "images": 11,
+        "accuracy": 0.8181818181818182
+      },
+      "Grape___healthy": {
+        "images": 11,
+        "accuracy": 0.9090909090909091
+      }
+    }
+  },
+  "plantdoc_held_out_test": {
+    "images": 20,
+    "accuracy": 0.75,
+    "per_class": {
+      "Grape___Black_rot": {
+        "images": 8,
+        "accuracy": 0.5
+      },
+      "Grape___healthy": {
+        "images": 12,
+        "accuracy": 0.9166666666666666
+      }
+    }
+  },
+  "candidate_model": "models/plant_disease_mobilenetv2.keras",
+  "plantdoc_baseline_test": {
+    "images": 20,
+    "accuracy": 0.45,
+    "per_class": {
+      "Grape___Black_rot": {
+        "images": 8,
+        "accuracy": 0.25
+      },
+      "Grape___healthy": {
+        "images": 12,
+        "accuracy": 0.5833333333333334
+      }
+    }
+  },
+  "plantvillage_held_out_test": {
+    "dataset": "PlantVillage/internal test",
+    "images_evaluated": 8146,
+    "accuracy": 0.9706604468450774,
+    "macro_precision": 0.9629678812262604,
+    "macro_recall": 0.9688942892977398,
+    "macro_f1": 0.9652388038044256
+  },
+  "inference_preprocessing": "Same Pillow bilinear resize path used by the Streamlit app."
+}

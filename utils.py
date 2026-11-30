@@ -1,130 +1,59 @@
-"""Shared helpers for training and the Streamlit app.
-
-This module intentionally imports neither TensorFlow nor Streamlit so it can be
-used (and tested) cheaply from both ``train.py`` and ``app.py``.
-"""
-
-from __future__ import annotations
-
-import io
+"""Shared image, dataset, and reporting helpers."""
+import json
 from pathlib import Path
+from typing import Iterable
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+from config import ALLOWED_EXTENSIONS, IMAGE_SIZE
 
-from PIL import Image, ImageOps, UnidentifiedImageError
-
-# ----------------------------------------------------------------------------
-# Constants
-# ----------------------------------------------------------------------------
-IMG_SIZE = 224  # MobileNetV2 default input resolution
-MODEL_DIR = Path(__file__).parent / "models"
-MODEL_PATH = MODEL_DIR / "plant_disease_mobilenetv2.keras"
-CLASS_NAMES_PATH = MODEL_DIR / "class_names.json"
-METRICS_PATH = MODEL_DIR / "metrics.json"
-
-MAX_UPLOAD_MB = 10
-MIN_SIDE_PX = 64
-MAX_PIXELS = 50_000_000  # guards against decompression bombs
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "BMP"}
-
-Image.MAX_IMAGE_PIXELS = MAX_PIXELS
-
-
-class InvalidImageError(ValueError):
-    """Raised when an uploaded file cannot be used as model input."""
-
-
-# ----------------------------------------------------------------------------
-# Class-name handling
-# ----------------------------------------------------------------------------
-def parse_class_name(raw: str) -> dict:
-    """Turn a folder name into display-friendly parts.
-
-    Supports two formats:
-    - PlantVillage: ``"Tomato___Late_blight"`` -> plant ``"Tomato"``, condition ``"Late blight"``
-    - Blackgram BPLD: plain names like ``"healthy"``, ``"anthracnose"``
-
-    Only string cleanup is performed; no information is added.
-    """
-    raw = str(raw)
-    is_background = raw.lower().startswith("background")
-    if "___" in raw:
-        plant_raw, condition_raw = raw.split("___", 1)
-    else:
-        plant_raw, condition_raw = raw, ""
-
-    def clean(text: str) -> str:
-        return " ".join(text.replace("_", " ").split()).strip()
-
-    plant = clean(plant_raw)
-    condition = clean(condition_raw)
-    # Support both PlantVillage (with "___") and BPLD (plain names like "healthy")
-    if condition.lower() == "healthy" or plant.lower() == "healthy":
-        healthy = True
-    else:
-        healthy = False
-    if is_background:
-        plant, condition, healthy = "No leaf", "Background", False
-    # Build a display label: for PlantVillage use "Plant - Condition", for BPLD just use the plant name
-    if "___" in raw:
-        label = f"{plant} - {condition}" if condition else plant
-    else:
-        label = plant
-    return {
-        "raw": raw,
-        "plant": plant,
-        "condition": condition or plant,
-        "healthy": healthy,
-        "is_background": is_background,
-        "label": label,
-    }
-
-
-# ----------------------------------------------------------------------------
-# Image validation
-# ----------------------------------------------------------------------------
-def load_and_validate_image(data: bytes) -> Image.Image:
-    """Decode bytes into a clean RGB PIL image or raise ``InvalidImageError``."""
-    if not data:
-        raise InvalidImageError("The file is empty.")
-    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
-        raise InvalidImageError(f"The file is larger than {MAX_UPLOAD_MB} MB.")
-
-    try:
-        probe = Image.open(io.BytesIO(data))
-        fmt = (probe.format or "").upper()
-        probe.verify()  # detects truncated / corrupted files
-    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
-        raise InvalidImageError(
-            "This file is not a readable image. Please upload a JPG, PNG, WEBP or BMP photo."
-        ) from None
-
-    if fmt not in ALLOWED_FORMATS:
-        raise InvalidImageError(
-            f"Unsupported image format '{fmt or 'unknown'}'. Use JPG, PNG, WEBP or BMP."
+def list_labeled_images(dataset_dir: Path):
+    """Read an image-folder dataset: dataset_dir/class_name/image.ext."""
+    dataset_dir = Path(dataset_dir)
+    if not dataset_dir.is_dir():
+        raise FileNotFoundError(
+            f"Dataset folder not found: {dataset_dir}. Create one subfolder per class."
         )
+    class_dirs = sorted(p for p in dataset_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
+    if len(class_dirs) < 2:
+        raise ValueError(f"Expected at least two class folders in {dataset_dir}.")
+    paths, labels = [], []
+    for class_dir in class_dirs:
+        for path in sorted(class_dir.rglob("*")):
+            if path.is_file() and path.suffix.lower() in ALLOWED_EXTENSIONS:
+                try:
+                    with Image.open(path) as im:
+                        im.verify()
+                    paths.append(str(path))
+                    labels.append(class_dir.name)
+                except (UnidentifiedImageError, OSError):
+                    print(f"Skipping unreadable image: {path}")
+    if not paths:
+        raise ValueError(f"No readable images found under {dataset_dir}.")
+    return np.asarray(paths), np.asarray(labels), [p.name for p in class_dirs]
 
+def load_rgb_image(image_source, image_size=IMAGE_SIZE):
+    """Load a path, bytes stream, or PIL image and resize it for MobileNetV2."""
     try:
-        img = Image.open(io.BytesIO(data))  # verify() invalidates the first handle
-        img = ImageOps.exif_transpose(img)  # respect phone-camera orientation
-        if img.mode in ("RGBA", "LA", "P"):
-            img = img.convert("RGBA")
-            background = Image.new("RGBA", img.size, (255, 255, 255, 255))
-            img = Image.alpha_composite(background, img)
-        img = img.convert("RGB")
-    except (OSError, SyntaxError, Image.DecompressionBombError):
-        raise InvalidImageError("The image could not be decoded (it may be corrupted).") from None
+        image = Image.open(image_source).convert("RGB")
+        image = image.resize((image_size[1], image_size[0]), Image.Resampling.BILINEAR)
+        return np.asarray(image, dtype=np.float32)
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValueError("The supplied file is not a valid readable image.") from exc
 
-    width, height = img.size
-    if min(width, height) < MIN_SIDE_PX:
-        raise InvalidImageError(
-            f"The image is too small ({width}x{height}px). Minimum side is {MIN_SIDE_PX}px."
-        )
-    return img
+def save_json(data, path: Path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
 
+def load_class_names(path: Path):
+    with Path(path).open("r", encoding="utf-8") as f:
+        names = json.load(f)
+    if not isinstance(names, list) or len(names) < 2:
+        raise ValueError("class_names.json must contain a list of at least two class names.")
+    return names
 
-def center_square_crop(img: Image.Image) -> Image.Image:
-    """Crop the largest centered square (PlantVillage training images are square)."""
-    width, height = img.size
-    side = min(width, height)
-    left = (width - side) // 2
-    top = (height - side) // 2
-    return img.crop((left, top, left + side, top + side))
+def ensure_output_dirs():
+    from config import MODEL_DIR, OUTPUT_DIR
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,14 @@
+{
+  "internal_test": {
+    "dataset": "PlantVillage/internal test",
+    "images_evaluated": 8146,
+    "accuracy": 0.9484409526147802,
+    "macro_precision": 0.9500678418525605,
+    "macro_recall": 0.9270210858788009,
+    "macro_f1": 0.9334482436386831
+  },
+  "plantdoc_external": {
+    "status": "not_evaluated",
+    "reason": "PlantDoc folder not supplied or evaluation skipped."
+  }
+}

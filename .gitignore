@@ -24,3 +24,19 @@ insert_images.py
 make_diagrams.py
 render_diagrams.py
 render_diagrams_cli.js
+
+# Keep only the selected deployable checkpoints; ignore generated candidates.
+models/*.keras
+models/*.h5
+!models/plant_disease_mobilenetv2.keras
+!models/plant_disease_mobilenetv2_plantvillage.keras
+
+# Keep reviewed evaluation evidence, not generated split manifests or plots.
+outputs/*
+!outputs/.gitkeep
+!outputs/classification_report.txt
+!outputs/classification_report_before_field_adaptation.txt
+!outputs/confusion_matrix.png
+!outputs/metrics.json
+!outputs/metrics_before_field_adaptation.json
+!outputs/plantdoc_adaptation.json
