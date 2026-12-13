@@ -6,7 +6,10 @@ import streamlit as st
 import tensorflow as tf
 import pandas as pd
 
-from config import MODEL_PATH, CLASS_NAMES_PATH, IMAGE_SIZE, METRICS_PATH, CONFUSION_MATRIX_PATH, TRAINING_CURVES_PATH
+from config import (
+    MODEL_PATH, CLASS_NAMES_PATH, METRICS_PATH,
+    CONFUSION_MATRIX_PATH, TRAINING_CURVES_PATH, TRAINING_SUMMARY_PATH,
+)
 from utils import load_rgb_image, load_class_names
 
 st.set_page_config(page_title="Plant Disease Detection", page_icon="🌿", layout="wide")
@@ -28,6 +31,15 @@ def load_artifacts(model_modified_ns, classes_modified_ns):
     classes = load_class_names(CLASS_NAMES_PATH)
     return model, classes
 
+def load_current_internal_metrics(model_modified_ns):
+    if not METRICS_PATH.exists():
+        return None
+    with METRICS_PATH.open(encoding="utf-8") as f:
+        metrics = json.load(f)
+    if metrics.get("model_checkpoint_mtime_ns") != model_modified_ns:
+        return None
+    return metrics.get("internal_test")
+
 def predict(model, image_array):
     batch = np.expand_dims(image_array, axis=0).astype(np.float32)
     probabilities = model.predict(batch, verbose=0)[0]
@@ -35,7 +47,7 @@ def predict(model, image_array):
     return [(classes_idx, float(probabilities[classes_idx])) for classes_idx in order]
 
 st.title("🌿 AI-Based Plant Leaf Disease Detection")
-st.caption("MobileNetV2 • Transfer Learning • Streamlit")
+st.caption("EfficientNetB0 → MobileNetV2 • Transfer Learning • Streamlit")
 model_mtime = MODEL_PATH.stat().st_mtime_ns if MODEL_PATH.exists() else None
 classes_mtime = CLASS_NAMES_PATH.stat().st_mtime_ns if CLASS_NAMES_PATH.exists() else None
 model, class_names = load_artifacts(model_mtime, classes_mtime)
@@ -52,6 +64,20 @@ if model is None:
 
 if page == "Disease diagnosis":
     st.subheader("Upload a leaf image")
+    internal_metrics = load_current_internal_metrics(model_mtime)
+    if internal_metrics is None:
+        st.warning(
+            "No evaluation results match this checkpoint. Run `python evaluate.py` "
+            "before relying on its predictions."
+        )
+    elif internal_metrics.get("accuracy") is not None:
+        accuracy = float(internal_metrics["accuracy"])
+        if accuracy < 0.5:
+            st.error(
+                f"This checkpoint achieved {accuracy:.1%} accuracy on "
+                f"{internal_metrics.get('images_evaluated', 0)} held-out PlantDoc "
+                "images. Do not use its predictions to make plant-health decisions."
+            )
     uploaded = st.file_uploader("Choose a JPG, JPEG, or PNG image", type=["jpg", "jpeg", "png"])
     if uploaded:
         try:
@@ -85,45 +111,59 @@ if page == "Disease diagnosis":
 
 elif page == "Model performance":
     st.subheader("Evaluation results")
+    metrics_are_current = False
     if METRICS_PATH.exists():
         with METRICS_PATH.open(encoding="utf-8") as f:
             metrics = json.load(f)
-        internal = metrics.get("internal_test", {})
-        if "accuracy" in internal:
-            a, b, c, d = st.columns(4)
-            a.metric("Accuracy", f"{internal['accuracy']*100:.2f}%")
-            b.metric("Macro precision", f"{internal['macro_precision']*100:.2f}%")
-            c.metric("Macro recall", f"{internal['macro_recall']*100:.2f}%")
-            d.metric("Macro F1", f"{internal['macro_f1']*100:.2f}%")
-        field_test = metrics.get("plantdoc_external", {})
-        if "accuracy" in field_test:
-            st.subheader("Field-photo test (PlantDoc)")
-            st.metric(
-                "Accuracy",
-                f"{field_test['accuracy']*100:.1f}%",
-                help=f"{field_test.get('images_evaluated', 0)} held-out PlantDoc grape images"
-            )
-            st.caption(
-                "This small external test is separate from PlantVillage; it indicates "
-                "field-photo performance, not a guarantee of diagnosis."
-            )
-        st.json(metrics)
+        metrics_are_current = (
+            metrics.get("model_checkpoint_mtime_ns") == model_mtime
+        )
+        if metrics_are_current:
+            internal = metrics.get("internal_test", {})
+            if "accuracy" in internal:
+                a, b, c, d = st.columns(4)
+                a.metric("Accuracy", f"{internal['accuracy']*100:.2f}%")
+                b.metric("Macro precision", f"{internal['macro_precision']*100:.2f}%")
+                c.metric("Macro recall", f"{internal['macro_recall']*100:.2f}%")
+                d.metric("Macro F1", f"{internal['macro_f1']*100:.2f}%")
+            field_test = metrics.get("plantdoc_external", {})
+            if "accuracy" in field_test:
+                st.subheader("External PlantDoc evaluation")
+                st.metric(
+                    "Accuracy",
+                    f"{field_test['accuracy']*100:.1f}%",
+                    help=f"{field_test.get('images_evaluated', 0)} held-out images"
+                )
+                st.caption(
+                    "This external result is dataset-specific and is not a guarantee "
+                    "of field reliability."
+                )
+            st.json(metrics)
+        else:
+            st.warning("Saved metrics are from a different checkpoint. Run `python evaluate.py` to refresh them.")
     else:
         st.info("No evaluation metrics found. Run `python evaluate.py` after training.")
-    if CONFUSION_MATRIX_PATH.exists():
+    if metrics_are_current and CONFUSION_MATRIX_PATH.exists():
         st.image(str(CONFUSION_MATRIX_PATH), caption="Internal test confusion matrix", use_container_width=True)
-    if TRAINING_CURVES_PATH.exists():
+    training_summary_is_current = False
+    if TRAINING_SUMMARY_PATH.exists():
+        with TRAINING_SUMMARY_PATH.open(encoding="utf-8") as f:
+            summary = json.load(f)
+        training_summary_is_current = (
+            summary.get("checkpoint_mtime_ns") == model_mtime
+        )
+    if training_summary_is_current and TRAINING_CURVES_PATH.exists():
         st.image(str(TRAINING_CURVES_PATH), caption="Training and validation curves", use_container_width=True)
 
 else:
     st.subheader("About this project")
     st.write("""
-    This application demonstrates plant leaf image classification using MobileNetV2
-    and transfer learning. A user uploads a leaf image, the application resizes it
-    to 224 × 224 pixels, and the trained model predicts one of the classes learned
-    from the training dataset.
+    This application demonstrates plant leaf image classification using an
+    EfficientNetB0 feature extractor followed by a MobileNetV2 classifier. A user
+    uploads a leaf image, the model resizes it to 224 × 224 pixels, and the trained
+    model predicts one of the combined plant/disease classes.
     """)
-    st.write("**Model:** MobileNetV2 with an ImageNet-pretrained feature extractor.")
+    st.write("**Model:** EfficientNetB0 feature extraction followed by MobileNetV2 classification.")
     st.write("**Input:** RGB plant leaf image.")
     st.write("**Output:** Predicted training class and confidence score.")
     st.write("**Supported classes:** " + ", ".join(class_names))

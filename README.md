@@ -1,167 +1,64 @@
-# AI-Based Plant Leaf Disease Detection Using Deep Learning
+# Plant Disease Detection
 
-A student project implementing plant-leaf image classification with **MobileNetV2 transfer learning**, TensorFlow/Keras, and Streamlit.
+Image classification for plant species and disease using an EfficientNetB0 feature extractor followed by a MobileNetV2 classifier. The model accepts 224 × 224 RGB images and predicts the combined plant/disease class labels saved in `models/class_names.json`.
 
-> This repository includes the trained field-adapted model and evaluation evidence, but not the datasets. The reported results cover an internal PlantVillage test set and a small 20-image PlantDoc grape test set; see `outputs/metrics.json` and the limitations below before interpreting them. Never present these results as a guarantee of field reliability.
+## Datasets and terms
 
-## 1. Method
+The training pipeline uses both FieldPlant and PlantDoc:
 
-1. Read labelled images from class-specific folders.
-2. Split images into training (70%), validation (15%), and test (15%) partitions using stratification.
-3. Resize images to 224 × 224 RGB.
-4. Apply training-only augmentation (flip, rotation, zoom, contrast).
-5. Use ImageNet-pretrained MobileNetV2 as the feature extractor.
-6. Train a new classification head, then fine-tune selected upper layers.
-7. Evaluate on the held-out internal test set.
-8. Optionally evaluate externally on PlantDoc after mapping its folder names to training class names.
-9. Display predictions and available evaluation outputs in Streamlit.
+- **PlantDoc**: the authors' image-classification repository is pinned in `dataset_sources.json` to commit `5467f6012d78d1c446145d5f582da6096f852ae8`. Its repository provides the official `train/` and `test/` folders and an explicit CC BY 4.0 license. Cite Singh et al., [PlantDoc: A Dataset for Visual Plant Disease Detection](https://doi.org/10.1145/3371158.3371196), and retain the source license and attribution.
+- **FieldPlant**: `dataset_sources.json` identifies the Roboflow Universe project, its YOLOv8 export format, and the FieldPlant paper citation. A [public download guide](https://github.com/fabeklou/leaf-disease-detection-yolov8) reports CC BY 4.0, but the project's current terms must be checked on the source page before downloading. The downloader requires an explicit `--accept-license` confirmation and a user-provided `ROBOFLOW_API_KEY`; it does not embed credentials or bypass access controls. The source page was not readable in the current environment, so its live availability and current terms remain unverified here.
 
-## 2. Dataset layout
-
-Use image-folder format:
-
-```text
-data/
-  plantvillage/
-    class_one/
-      image001.jpg
-    class_two/
-      image002.jpg
-  plantdoc/
-    plantdoc_folder_one/
-    plantdoc_folder_two/
-```
-
-The actual PlantVillage class folders are discovered automatically. The model class list is saved to `models/class_names.json`.
-
-PlantDoc labels often differ from PlantVillage labels. `plantdoc_class_map.json` contains only the two grape labels used for field adaptation: generic grape leaves are treated as healthy, and grape black rot maps to the matching PlantVillage class. Do not force a mapping if the disease categories are not genuinely equivalent.
-
-For a fair external evaluation, use a PlantDoc image set that has not been used for training or tuning. PlantVillage and PlantDoc can differ in image conditions and class taxonomy.
-
-## 3. Install (Windows PowerShell)
-
-Python 3.10 or 3.11 is recommended for broad TensorFlow compatibility.
+Download and prepare both datasets:
 
 ```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements-train.txt
+python -m pip install -r requirements-datasets.txt
+$env:ROBOFLOW_API_KEY = "your Roboflow API key"
+python download_datasets.py plantdoc
+python download_datasets.py fieldplant --accept-license
 ```
 
-If `py -3.11` is unavailable, install a supported Python version and create the environment with `python -m venv .venv`.
+PlantDoc comes from its pinned public GitHub release. FieldPlant is exported through Roboflow's supported SDK; its annotated boxes are cropped into class folders, keeping the provided train/validation/test partitions. Review the current FieldPlant source license before accepting. Keep downloaded data local; `data/` is git-ignored.
 
-## 4. Train
+## Class mapping and splits
 
-Place PlantVillage training images under `data/plantvillage/`, then run:
+`plantdoc_class_map.json` contains explicit PlantDoc-to-canonical aliases for two grape classes. Add mappings only when class meanings genuinely match; unmapped labels retain their original names. FieldPlant labels also retain their source names unless the file is extended with a `"fieldplant"` mapping object. This avoids silently equating distinct disease taxonomies.
+
+`train.py` combines both sources and writes `outputs/data_split.csv` with path, canonical label, source, and split columns. Existing official source test splits are preserved; an absent validation split is created from source training data. A source without official splits is split per class into reproducible train/validation/test partitions using `SEED`. Augmentation is applied only during training. The run writes a best-validation checkpoint, class names, a training summary, and curves.
+
+Install the training dependencies (Python 3.10 or 3.11 recommended):
 
 ```powershell
+python -m pip install -r requirements-train.txt
+python -m unittest discover -s tests
 python train.py
-```
-
-Optional custom dataset path and epoch counts:
-
-```powershell
-python train.py --data "D:\datasets\PlantVillage" --epochs-head 12 --epochs-fine 8
-```
-
-To build the model without downloading ImageNet weights (not recommended for the main experiment):
-
-```powershell
-python train.py --no-pretrained
-```
-
-The first normal run may download ImageNet weights and requires an internet connection. Training time depends on dataset size and hardware.
-
-Generated files:
-- `models/plant_disease_mobilenetv2.keras`
-- `models/class_names.json`
-- `outputs/data_split.csv`
-- `outputs/training_curves.png`
-
-## 5. Evaluate
-
-```powershell
-python evaluate.py
-```
-
-For the downloaded PlantDoc archive, evaluate only its untouched test split:
-
-```powershell
-python evaluate.py --plantdoc "data\plantdoc-source\PlantDoc-Dataset-master\test"
-```
-
-Skip external PlantDoc evaluation:
-
-```powershell
 python evaluate.py --skip-plantdoc
-```
-
-Or specify its directory:
-
-```powershell
-python evaluate.py --plantdoc "D:\datasets\PlantDoc"
-```
-
-Generated files:
-- `outputs/metrics.json`
-- `outputs/classification_report.txt`
-- `outputs/confusion_matrix.png`
-
-The evaluation script reports internal test metrics separately from PlantDoc external metrics. PlantDoc is evaluated only for classes that have been explicitly mapped in `plantdoc_class_map.json`.
-
-## 5. Adapt to grape field photos
-
-The PlantDoc archive should be extracted to `data/plantdoc-source/PlantDoc-Dataset-master/`, preserving its official `train/` and `test/` folders. Adapt the classifier using only PlantDoc's training split and balanced PlantVillage replay:
-
-```powershell
-python adapt_plantdoc.py
-```
-
-The script holds out part of PlantDoc's training split for validation, leaves the official test split untouched, and writes a candidate model to `models/plant_disease_mobilenetv2_field_candidate.keras` with results in `outputs/plantdoc_adaptation.json`. Review the held-out results before replacing the production model. This small external test set is useful for detecting the original domain error but is not a guarantee of field reliability.
-
-The current app uses the field-adapted checkpoint at `models/plant_disease_mobilenetv2.keras`; the original PlantVillage-only checkpoint is preserved as `models/plant_disease_mobilenetv2_plantvillage.keras`.
-
-## 6. Run the application
-
-```powershell
 streamlit run app.py
 ```
 
-The browser opens the local Streamlit interface. Upload a clear JPG or PNG leaf photograph and click **Analyse image**.
+The FieldPlant downloader dependency is optional and is installed by `requirements-datasets.txt`. The full training run needs both datasets, TensorFlow, and enough local disk/RAM/accelerator resources. Existing MobileNetV2-only checkpoints are legacy artifacts and are not compatible with the new architecture; training writes `models/plant_disease_efficientnetb0_mobilenetv2.keras`.
 
-## 7. Project files
+If FieldPlant access or terms cannot be confirmed, the same pipeline can train on the licensed PlantDoc source alone with `python train.py --sources plantdoc`. Such a checkpoint is a PlantDoc-only baseline, not the requested FieldPlant+PlantDoc combined model.
+
+The default initialization downloads ImageNet weights for both backbones. If the weight host is unavailable, `python train.py --sources plantdoc --no-pretrained` trains both backbones from random initialization end-to-end; expect lower performance and longer convergence.
+
+The included no-pretrained PlantDoc checkpoint scored 4.24% accuracy on its held-out test split (236 images, 28 classes). It is not reliable for diagnosis; the application warns against using its predictions for plant-health decisions. FieldPlant access and usable pretrained weights are still needed for a meaningful combined model.
+
+## Model and project files
 
 | File | Purpose |
 |---|---|
-| `app.py` | Streamlit UI and image prediction |
-| `train.py` | Dataset split, transfer learning, fine-tuning |
-| `model.py` | MobileNetV2 architecture |
-| `evaluate.py` | Internal and optional external evaluation |
-| `utils.py` | Dataset discovery, image loading, JSON helpers |
-| `config.py` | Paths and hyperparameters |
-| `plantdoc_class_map.json` | Explicit PlantDoc-to-training class mapping |
-| `requirements.txt` | Runtime dependencies |
-| `requirements-train.txt` | Training dependencies |
+| `model.py` | EfficientNetB0 feature extractor followed by MobileNetV2 classifier |
+| `dataset_pipeline.py` | Source discovery, explicit class mapping, and deterministic splits |
+| `download_datasets.py` | Pinned PlantDoc download and authenticated Roboflow FieldPlant export |
+| `train.py` | Combined training, class balancing, fine-tuning, checkpoints, and test metrics |
+| `evaluate.py` | Evaluation on the saved test split and optional mapped PlantDoc images |
+| `adapt_plantdoc.py` | Optional PlantDoc fine-tuning candidate using FieldPlant replay |
+| `app.py` | Streamlit image prediction and model information |
+| `config.py` | Dataset, model, and training paths/settings |
+| `dataset_sources.json` | Dataset URLs, version, license notes, and attribution |
+| `plantdoc_class_map.json` | Explicit PlantDoc class aliases |
+| `requirements-train.txt` | Model and training dependencies |
+| `requirements-datasets.txt` | Training dependencies plus the optional Roboflow downloader |
 
-## 8. Notes and limitations
-
-- The model predicts only the categories present in the training folders.
-- A confidence score is not a calibrated probability or a guarantee of diagnosis.
-- Image-only classification can be affected by lighting, background, camera quality, cultivar, growth stage, and disease similarity.
-- External PlantDoc evaluation must use a defensible class mapping and report the number of evaluated images.
-- Do not claim a metric until it has been produced by running evaluation on the actual held-out data.
-- For research-quality evaluation, ensure near-duplicate images do not cross dataset splits. This starter project removes unreadable images but does not perform perceptual duplicate detection.
-- Review dataset licenses and attribution requirements before redistributing data.
-
-## 9. Troubleshooting
-
-**Model not found:** Run `python train.py` first.
-
-**Dataset folder not found:** Check that each class is a subfolder of `data/plantvillage`.
-
-**Only one class detected:** Ensure at least two class subfolders contain supported image files.
-
-**PlantDoc says no mapped classes:** Edit `plantdoc_class_map.json` using exact class names from `models/class_names.json`.
-
-**TensorFlow installation issue:** Use Python 3.10 or 3.11 in a fresh virtual environment and install the pinned-compatible TensorFlow release available for your OS.
+Scores are dataset- and split-specific, are not calibrated probabilities, and do not guarantee diagnosis. Verify the class mapping and dataset terms before using or redistributing any data.

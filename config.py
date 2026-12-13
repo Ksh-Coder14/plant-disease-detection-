@@ -4,18 +4,24 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("DATA_DIR", ROOT_DIR / "data"))
-TRAIN_DATA_DIR = Path(os.getenv("TRAIN_DATA_DIR", DATA_DIR / "plantvillage"))
 PLANTDOC_DIR = Path(os.getenv("PLANTDOC_DIR", DATA_DIR / "plantdoc"))
+FIELDPLANT_DIR = Path(os.getenv("FIELDPLANT_DIR", DATA_DIR / "fieldplant"))
 MODEL_DIR = Path(os.getenv("MODEL_DIR", ROOT_DIR / "models"))
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", ROOT_DIR / "outputs"))
 
-MODEL_PATH = Path(os.getenv("MODEL_PATH", MODEL_DIR / "plant_disease_mobilenetv2.keras"))
-CLASS_NAMES_PATH = MODEL_DIR / "class_names.json"
+MODEL_PATH = Path(os.getenv(
+    "MODEL_PATH", MODEL_DIR / "plant_disease_efficientnetb0_mobilenetv2.keras"
+))
+CLASS_NAMES_PATH = Path(os.getenv(
+    "CLASS_NAMES_PATH",
+    MODEL_DIR / "class_names_efficientnetb0_mobilenetv2.json",
+))
 SPLIT_FILE = OUTPUT_DIR / "data_split.csv"
 METRICS_PATH = OUTPUT_DIR / "metrics.json"
 CLASSIFICATION_REPORT_PATH = OUTPUT_DIR / "classification_report.txt"
 CONFUSION_MATRIX_PATH = OUTPUT_DIR / "confusion_matrix.png"
 TRAINING_CURVES_PATH = OUTPUT_DIR / "training_curves.png"
+TRAINING_SUMMARY_PATH = OUTPUT_DIR / "combined_training_summary.json"
 PLANTDOC_CLASS_MAP_PATH = ROOT_DIR / "plantdoc_class_map.json"
 
 IMAGE_SIZE = (224, 224)

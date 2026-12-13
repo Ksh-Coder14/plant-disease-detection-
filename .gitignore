@@ -30,6 +30,7 @@ models/*.keras
 models/*.h5
 !models/plant_disease_mobilenetv2.keras
 !models/plant_disease_mobilenetv2_plantvillage.keras
+!models/plant_disease_efficientnetb0_mobilenetv2.keras
 
 # Keep reviewed evaluation evidence, not generated split manifests or plots.
 outputs/*

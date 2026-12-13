@@ -1,4 +1,7 @@
 {
-  "grape leaf": "Grape___healthy",
-  "grape leaf black rot": "Grape___Black_rot"
+  "plantdoc": {
+    "grape leaf": "Grape___healthy",
+    "grape leaf black rot": "Grape___Black_rot"
+  },
+  "fieldplant": {}
 }

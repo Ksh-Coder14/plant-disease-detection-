@@ -1,41 +1,67 @@
-"""MobileNetV2 transfer-learning model."""
+"""EfficientNet feature extraction followed by a MobileNetV2 classifier."""
 import tensorflow as tf
 from tensorflow.keras import layers, models
-from tensorflow.keras.applications import MobileNetV2
+from tensorflow.keras.applications import EfficientNetB0, MobileNetV2
 from config import IMAGE_SIZE
+
+MOBILENET_INPUT_SIZE = (64, 64)
+
 
 def build_model(num_classes: int, pretrained: bool = True):
     if num_classes < 2:
         raise ValueError("num_classes must be at least 2.")
 
     inputs = layers.Input(shape=(*IMAGE_SIZE, 3), name="leaf_image")
-    # Augmentation runs only during training; it is inactive during prediction.
-    x = layers.RandomFlip("horizontal")(inputs)
-    x = layers.RandomRotation(0.08)(x)
-    x = layers.RandomZoom(0.10)(x)
-    x = layers.RandomContrast(0.10)(x)
-    x = layers.Rescaling(1.0 / 127.5, offset=-1.0, name="mobilenetv2_preprocessing")(x)
+    x = layers.RandomFlip("horizontal", name="random_flip")(inputs)
+    x = layers.RandomRotation(0.08, name="random_rotation")(x)
+    x = layers.RandomZoom(0.10, name="random_zoom")(x)
+    x = layers.RandomContrast(0.10, name="random_contrast")(x)
 
     weights = "imagenet" if pretrained else None
-    base = MobileNetV2(
+    feature_extractor = EfficientNetB0(
         input_shape=(*IMAGE_SIZE, 3),
         include_top=False,
         weights=weights,
-        pooling=None
+        name="efficientnetb0_feature_extractor",
     )
-    base.trainable = False
-    x = base(x, training=False)
-    x = layers.GlobalAveragePooling2D(name="global_average_pooling")(x)
-    x = layers.Dropout(0.30)(x)
-    outputs = layers.Dense(num_classes, activation="softmax", name="class_probabilities")(x)
-    model = models.Model(inputs, outputs, name="plant_disease_mobilenetv2")
-    return model, base
+    feature_extractor.trainable = not pretrained
+    features = feature_extractor(x)
 
-def unfreeze_top_layers(base_model, trainable_layers=30):
-    """Unfreeze only the top convolutional layers; keep BatchNorm frozen."""
+    # Project EfficientNet's feature map into MobileNetV2's expected [-1, 1]
+    # three-channel input space before the second backbone.
+    features = layers.Conv2D(
+        3, 1, activation="tanh", name="efficientnet_to_mobilenet_projection"
+    )(features)
+    features = layers.Resizing(
+        *MOBILENET_INPUT_SIZE, name="mobilenet_feature_resize"
+    )(features)
+
+    classifier_backbone = MobileNetV2(
+        input_shape=(*MOBILENET_INPUT_SIZE, 3),
+        include_top=False,
+        weights=weights,
+        name="mobilenetv2_classifier",
+    )
+    classifier_backbone.trainable = not pretrained
+    x = classifier_backbone(features)
+    x = layers.GlobalAveragePooling2D(name="global_average_pooling")(x)
+    x = layers.Dropout(0.30, name="classifier_dropout")(x)
+    outputs = layers.Dense(
+        num_classes, activation="softmax", name="class_probabilities"
+    )(x)
+    model = models.Model(
+        inputs,
+        outputs,
+        name="plant_disease_efficientnetb0_mobilenetv2",
+    )
+    return model, feature_extractor, classifier_backbone
+
+
+def unfreeze_top_layers(base_model, trainable_layers=30, freeze_batch_norm=True):
+    """Unfreeze upper convolutional layers while keeping BatchNorm frozen."""
     base_model.trainable = True
     for layer in base_model.layers[:-trainable_layers]:
         layer.trainable = False
     for layer in base_model.layers:
-        if isinstance(layer, tf.keras.layers.BatchNormalization):
+        if freeze_batch_norm and isinstance(layer, tf.keras.layers.BatchNormalization):
             layer.trainable = False

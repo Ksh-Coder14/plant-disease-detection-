@@ -32,7 +32,7 @@ def list_labeled_images(dataset_dir: Path):
     return np.asarray(paths), np.asarray(labels), [p.name for p in class_dirs]
 
 def load_rgb_image(image_source, image_size=IMAGE_SIZE):
-    """Load a path, bytes stream, or PIL image and resize it for MobileNetV2."""
+    """Load a path, bytes stream, or PIL image and resize it for the model input."""
     try:
         image = Image.open(image_source).convert("RGB")
         image = image.resize((image_size[1], image_size[0]), Image.Resampling.BILINEAR)

@@ -1,18 +1,26 @@
 {
+  "model": "plant_disease_efficientnetb0_mobilenetv2",
+  "model_checkpoint_mtime_ns": 1797155169846388700,
   "internal_test": {
-    "dataset": "PlantVillage/internal test",
-    "images_evaluated": 8146,
-    "accuracy": 0.9706604468450774,
-    "macro_precision": 0.9629678812262604,
-    "macro_recall": 0.9688942892977398,
-    "macro_f1": 0.9652388038044256
+    "dataset": "plantdoc/internal test",
+    "images_evaluated": 236,
+    "accuracy": 0.0423728813559322,
+    "macro_precision": 0.001569365976145637,
+    "macro_recall": 0.037037037037037035,
+    "macro_f1": 0.0030111412225233363
+  },
+  "source_test": {
+    "plantdoc": {
+      "dataset": "plantdoc/test",
+      "images_evaluated": 236,
+      "accuracy": 0.0423728813559322,
+      "macro_precision": 0.001569365976145637,
+      "macro_recall": 0.037037037037037035,
+      "macro_f1": 0.0030111412225233363
+    }
   },
   "plantdoc_external": {
-    "dataset": "PlantDoc/external",
-    "images_evaluated": 20,
-    "accuracy": 0.75,
-    "macro_precision": 0.7928571428571429,
-    "macro_recall": 0.7083333333333333,
-    "macro_f1": 0.7307692307692308
+    "status": "not_evaluated",
+    "reason": "PlantDoc folder not supplied or evaluation skipped."
   }
 }
