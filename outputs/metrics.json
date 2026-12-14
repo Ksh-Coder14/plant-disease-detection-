@@ -1,22 +1,30 @@
 {
   "model": "plant_disease_efficientnetb0_mobilenetv2",
-  "model_checkpoint_mtime_ns": 1797155169846388700,
+  "model_checkpoint_mtime_ns": 1797257737055203300,
   "internal_test": {
-    "dataset": "plantdoc/internal test",
-    "images_evaluated": 236,
-    "accuracy": 0.0423728813559322,
-    "macro_precision": 0.001569365976145637,
-    "macro_recall": 0.037037037037037035,
-    "macro_f1": 0.0030111412225233363
+    "dataset": "fieldplant + plantdoc/internal test",
+    "images_evaluated": 1478,
+    "accuracy": 0.5392422192151556,
+    "macro_precision": 0.4408685420952564,
+    "macro_recall": 0.5203057044213817,
+    "macro_f1": 0.4151198865933918
   },
   "source_test": {
+    "fieldplant": {
+      "dataset": "fieldplant/test",
+      "images_evaluated": 1242,
+      "accuracy": 0.5684380032206119,
+      "macro_precision": 0.44280863898965334,
+      "macro_recall": 0.6226425013013407,
+      "macro_f1": 0.4570920674715709
+    },
     "plantdoc": {
       "dataset": "plantdoc/test",
       "images_evaluated": 236,
-      "accuracy": 0.0423728813559322,
-      "macro_precision": 0.001569365976145637,
-      "macro_recall": 0.037037037037037035,
-      "macro_f1": 0.0030111412225233363
+      "accuracy": 0.3855932203389831,
+      "macro_precision": 0.48772531075162645,
+      "macro_recall": 0.3939353856020524,
+      "macro_f1": 0.3810793550962939
     }
   },
   "plantdoc_external": {

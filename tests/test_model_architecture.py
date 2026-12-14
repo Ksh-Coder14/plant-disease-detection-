@@ -16,9 +16,7 @@ class ModelArchitectureTests(unittest.TestCase):
         model, efficientnet, mobilenet = build_model(3, pretrained=False)
         self.assertEqual(model.input_shape, (None, 224, 224, 3))
         self.assertEqual(model.output_shape, (None, 3))
-        self.assertEqual(
-            efficientnet.name, "efficientnetb0_feature_extractor"
-        )
+        self.assertEqual(efficientnet.name, "efficientnetb0")
         self.assertEqual(mobilenet.name, "mobilenetv2_classifier")
         self.assertTrue(efficientnet.trainable)
         self.assertTrue(mobilenet.trainable)
@@ -28,11 +26,15 @@ class ModelArchitectureTests(unittest.TestCase):
             if isinstance(layer, tf.keras.layers.BatchNormalization)
         ))
         self.assertEqual(efficientnet.input_shape, (None, 224, 224, 3))
-        self.assertEqual(mobilenet.input_shape, (None, 64, 64, 3))
+        self.assertEqual(mobilenet.input_shape, (None, 224, 224, 3))
         layer_names = [layer.name for layer in model.layers]
         self.assertLess(
             layer_names.index(efficientnet.name),
             layer_names.index(mobilenet.name),
+        )
+        self.assertEqual(
+            tuple(model.get_layer("feature_fusion").output.shape),
+            (None, 2560),
         )
         self.assertEqual(model.name, "plant_disease_efficientnetb0_mobilenetv2")
         probabilities = model(tf.zeros((1, 224, 224, 3)), training=False)

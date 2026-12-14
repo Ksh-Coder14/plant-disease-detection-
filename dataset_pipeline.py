@@ -1,6 +1,8 @@
 """Dataset discovery, label normalization, and deterministic source-aware splits."""
 import json
 import random
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from config import ALLOWED_EXTENSIONS
@@ -11,6 +13,7 @@ SPLIT_ALIASES = {
     "validation": ("validation", "valid", "val"),
     "test": ("test", "testing"),
 }
+FIELDPLANT_CROP_GROUP = re.compile(r"_([0-9a-f]{10})_\d{3}$")
 
 
 def load_class_mapping(path):
@@ -55,17 +58,103 @@ def _collect_folder(folder, source, mapping):
                 try:
                     with Image.open(path) as image:
                         image.verify()
-                    records.append({
+                    record = {
                         "path": str(path.resolve()),
                         "label": label,
                         "source": source,
-                    })
+                    }
+                    if source == "fieldplant":
+                        match = FIELDPLANT_CROP_GROUP.search(path.stem)
+                        if match:
+                            record["group_id"] = match.group(1)
+                    records.append(record)
                 except (UnidentifiedImageError, OSError, ValueError):
                     print(f"Skipping unreadable image: {path}")
     return records
 
 
+def _split_by_group(records, validation_fraction, test_fraction, rng):
+    groups = defaultdict(list)
+    labels_by_group = {}
+    groups_by_primary_label = defaultdict(list)
+    for record in records:
+        group_id = record.get("group_id", record["path"])
+        groups.setdefault(group_id, []).append(record)
+    for group_id, group_records in groups.items():
+        label_counts = Counter(record["label"] for record in group_records)
+        labels_by_group[group_id] = set(label_counts)
+        primary_label = min(
+            label_counts,
+            key=lambda label: (-label_counts[label], label),
+        )
+        groups_by_primary_label[primary_label].append(group_id)
+
+    group_counts_by_label = {}
+    for labels in labels_by_group.values():
+        for label in labels:
+            group_counts_by_label[label] = group_counts_by_label.get(label, 0) + 1
+
+    remaining_groups_by_label = dict(group_counts_by_label)
+    assigned = {"train": [], "validation": [], "test": []}
+
+    for primary_label in sorted(groups_by_primary_label):
+        group_ids = groups_by_primary_label[primary_label]
+        rng.shuffle(group_ids)
+        original_group_count = len(group_ids)
+
+        test_target = (
+            max(1, round(original_group_count * test_fraction))
+            if test_fraction and original_group_count >= 2 else 0
+        )
+        test_selected = []
+        for group_id in group_ids:
+            if len(test_selected) >= test_target:
+                break
+            labels = labels_by_group[group_id]
+            if any(remaining_groups_by_label[label] <= 1 for label in labels):
+                continue
+            test_selected.append(group_id)
+            for label in labels:
+                remaining_groups_by_label[label] -= 1
+
+        for group_id in test_selected:
+            assigned["test"].extend(groups[group_id])
+
+        remaining_ids = [
+            group_id for group_id in group_ids if group_id not in set(test_selected)
+        ]
+        validation_target = (
+            max(1, round(len(remaining_ids) * validation_fraction))
+            if validation_fraction and len(remaining_ids) >= 3 else 0
+        )
+        validation_selected = []
+        for group_id in remaining_ids:
+            if len(validation_selected) >= validation_target:
+                break
+            labels = labels_by_group[group_id]
+            if any(remaining_groups_by_label[label] <= 1 for label in labels):
+                continue
+            validation_selected.append(group_id)
+            for label in labels:
+                remaining_groups_by_label[label] -= 1
+
+        for group_id in validation_selected:
+            assigned["validation"].extend(groups[group_id])
+        selected = set(test_selected) | set(validation_selected)
+        assigned["train"].extend(
+            record
+            for group_id in group_ids
+            if group_id not in selected
+            for record in groups[group_id]
+        )
+
+    return assigned
+
+
 def _split_by_class(records, validation_fraction, test_fraction, rng):
+    if any("group_id" in record for record in records):
+        return _split_by_group(records, validation_fraction, test_fraction, rng)
+
     result = {"train": [], "validation": [], "test": []}
     by_label = {}
     for record in records:
@@ -120,19 +209,33 @@ def _source_splits(root, source, mapping, seed):
     if not train_records:
         raise ValueError(f"No supported training images found under {named_splits['train']}.")
 
-    if "validation" in named_splits:
-        validation_records = _collect_folder(
-            named_splits["validation"], source, mapping
-        )
-    else:
-        generated = _split_by_class(train_records, 0.15, 0.0, rng)
-        train_records = generated["train"]
-        validation_records = generated["validation"]
-
     test_records = (
         _collect_folder(named_splits["test"], source, mapping)
         if "test" in named_splits else []
     )
+
+    if "validation" in named_splits:
+        validation_records = _collect_folder(
+            named_splits["validation"], source, mapping
+        )
+        if "test" not in named_splits:
+            generated = _split_by_class(train_records, 0.0, 0.15, rng)
+            train_records = generated["train"]
+            test_records = generated["test"]
+    else:
+        generated = _split_by_class(
+            train_records,
+            0.15,
+            0.15 if "test" not in named_splits else 0.0,
+            rng,
+        )
+        train_records = generated["train"]
+        validation_records = generated["validation"]
+        if "test" not in named_splits:
+            test_records = generated["test"]
+
+    if "test" in named_splits:
+        test_records = _collect_folder(named_splits["test"], source, mapping)
     return {
         "train": train_records,
         "validation": validation_records,

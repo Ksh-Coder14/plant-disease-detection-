@@ -107,6 +107,81 @@ class DatasetPipelineTests(unittest.TestCase):
                 Path(path).parent.parent.name == "test" for path in official_test
             ))
 
+    def test_training_only_source_gets_train_validation_and_test_splits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fieldplant = Path(temp) / "fieldplant"
+            for label in ("disease_a", "disease_b"):
+                add_images(fieldplant, "train", label, 12)
+
+            splits, classes = load_combined_splits(
+                fieldplant_dir=fieldplant,
+                mapping={},
+                seed=11,
+                sources=("fieldplant",),
+            )
+
+            self.assertEqual(classes, ["disease_a", "disease_b"])
+            self.assertEqual(
+                [len(splits[split]) for split in ("train", "validation", "test")],
+                [16, 4, 4],
+            )
+            paths = [
+                row["path"] for records in splits.values() for row in records
+            ]
+            self.assertEqual(len(paths), len(set(paths)))
+
+    def test_missing_test_split_is_reserved_from_training_not_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fieldplant = Path(temp) / "fieldplant"
+            for label in ("disease_a", "disease_b"):
+                add_images(fieldplant, "train", label, 12)
+                add_images(fieldplant, "validation", label, 2)
+
+            splits, _ = load_combined_splits(
+                fieldplant_dir=fieldplant,
+                mapping={},
+                seed=13,
+                sources=("fieldplant",),
+            )
+
+            self.assertEqual(len(splits["validation"]), 4)
+            self.assertEqual(len(splits["test"]), 4)
+            self.assertEqual(len(splits["train"]), 20)
+            self.assertTrue(all(
+                Path(row["path"]).parent.parent.name == "validation"
+                for row in splits["validation"]
+            ))
+
+    def test_fieldplant_crops_from_one_source_image_stay_in_one_split(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fieldplant = Path(temp) / "fieldplant"
+            for class_index, label in enumerate(("disease_a", "disease_b")):
+                folder = fieldplant / "train" / label
+                folder.mkdir(parents=True)
+                for image_index in range(12):
+                    image_id = f"{class_index * 12 + image_index:010x}"
+                    for crop_index in range(2):
+                        Image.new("RGB", (4, 4), color=(image_index, 0, 0)).save(
+                            folder / f"photo_{image_id}_{crop_index:03d}.jpg"
+                        )
+
+            splits, _ = load_combined_splits(
+                fieldplant_dir=fieldplant,
+                mapping={},
+                seed=17,
+                sources=("fieldplant",),
+            )
+
+            split_by_group = {}
+            for split, records in splits.items():
+                for record in records:
+                    group_id = record["group_id"]
+                    previous_split = split_by_group.setdefault(group_id, split)
+                    self.assertEqual(previous_split, split)
+            self.assertEqual(set(split_by_group.values()), {
+                "train", "validation", "test"
+            })
+
 
 if __name__ == "__main__":
     unittest.main()

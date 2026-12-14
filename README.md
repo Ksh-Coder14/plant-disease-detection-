@@ -1,48 +1,50 @@
 # Plant Disease Detection
 
-Image classification for plant species and disease using an EfficientNetB0 feature extractor followed by a MobileNetV2 classifier. The model accepts 224 × 224 RGB images and predicts the combined plant/disease class labels saved in `models/class_names.json`.
+Image classification for plant species and disease using an EfficientNetB0 feature extractor and a MobileNetV2 identification branch. EfficientNetB0 extracts 224 × 224 image features; projected feature maps feed MobileNetV2, while pooled EfficientNet features and MobileNetV2 features are fused for the final combined plant/disease classifier. The model accepts 224 × 224 RGB images and predicts the combined plant/disease labels saved in `models/class_names_efficientnetb0_mobilenetv2.json`.
 
 ## Datasets and terms
 
 The training pipeline uses both FieldPlant and PlantDoc:
 
 - **PlantDoc**: the authors' image-classification repository is pinned in `dataset_sources.json` to commit `5467f6012d78d1c446145d5f582da6096f852ae8`. Its repository provides the official `train/` and `test/` folders and an explicit CC BY 4.0 license. Cite Singh et al., [PlantDoc: A Dataset for Visual Plant Disease Detection](https://doi.org/10.1145/3371158.3371196), and retain the source license and attribution.
-- **FieldPlant**: `dataset_sources.json` identifies the Roboflow Universe project, its YOLOv8 export format, and the FieldPlant paper citation. A [public download guide](https://github.com/fabeklou/leaf-disease-detection-yolov8) reports CC BY 4.0, but the project's current terms must be checked on the source page before downloading. The downloader requires an explicit `--accept-license` confirmation and a user-provided `ROBOFLOW_API_KEY`; it does not embed credentials or bypass access controls. The source page was not readable in the current environment, so its live availability and current terms remain unverified here.
+- **FieldPlant**: the downloaded [Kaggle version 1](https://www.kaggle.com/datasets/manhhoangvan/fieldplant) contains 5,156 JPEG images, YOLO annotations, and 27 labels. The included `data.yaml` declares CC BY 4.0, while Kaggle's dataset metadata reports the license as **Unknown**; verify the terms before redistribution. The current local copy is on `D:\Dataset\FieldPlant` (raw export and derived class crops). Dataset source details and the paper citation are in `dataset_sources.json`.
 
 Download and prepare both datasets:
 
 ```powershell
 python -m pip install -r requirements-datasets.txt
-$env:ROBOFLOW_API_KEY = "your Roboflow API key"
 python download_datasets.py plantdoc
-python download_datasets.py fieldplant --accept-license
 ```
 
-PlantDoc comes from its pinned public GitHub release. FieldPlant is exported through Roboflow's supported SDK; its annotated boxes are cropped into class folders, keeping the provided train/validation/test partitions. Review the current FieldPlant source license before accepting. Keep downloaded data local; `data/` is git-ignored.
+PlantDoc comes from its pinned public GitHub release. The FieldPlant archive was downloadable from Kaggle without API authentication in this environment. If Kaggle requires authentication in a future download, use its official CLI and configure a local API token; never commit the token. The archive has one training partition rather than separate validation/test folders, so held-out splits are created locally. The older Roboflow export route remains available with its supported SDK and requires `ROBOFLOW_API_KEY` plus explicit license acceptance.
 
 ## Class mapping and splits
 
 `plantdoc_class_map.json` contains explicit PlantDoc-to-canonical aliases for two grape classes. Add mappings only when class meanings genuinely match; unmapped labels retain their original names. FieldPlant labels also retain their source names unless the file is extended with a `"fieldplant"` mapping object. This avoids silently equating distinct disease taxonomies.
 
-`train.py` combines both sources and writes `outputs/data_split.csv` with path, canonical label, source, and split columns. Existing official source test splits are preserved; an absent validation split is created from source training data. A source without official splits is split per class into reproducible train/validation/test partitions using `SEED`. Augmentation is applied only during training. The run writes a best-validation checkpoint, class names, a training summary, and curves.
+`train.py` combines both sources and writes `outputs/data_split.csv` with path, canonical label, source, and split columns. PlantDoc's official test set is preserved. The FieldPlant YOLO boxes are cropped into leaf images; all crops from a single source photo stay in the same reproducible train/validation/test split to prevent image leakage. Augmentation is applied only during training. The run writes a best-validation checkpoint, class names, a training summary, and curves.
+
+The verified FieldPlant archive contains 5,156 source images, 5,156 matching annotation files, and 27 labels; the annotations produce 8,580 leaf crops. The current combined split has 8,203 training, 1,471 validation, and 1,478 test images across 50 classes. Training samples classes uniformly with replacement to reduce the strong source-class imbalance; validation and test retain their natural class frequencies.
+
+## Latest held-out run
+
+The current EfficientNetB0 + MobileNetV2 fused checkpoint achieved **53.92% top-1 accuracy** across the combined 1,478-image held-out test set, **56.84%** on the 1,242 FieldPlant test crops, and **38.56%** on the 236 PlantDoc test images. Macro F1 was 41.51% combined. This result does not meet a 95% accuracy target and is not reliable enough for diagnosis. The 50-class output is strongly imbalanced, including rare classes with very little held-out evidence.
 
 Install the training dependencies (Python 3.10 or 3.11 recommended):
 
 ```powershell
 python -m pip install -r requirements-train.txt
 python -m unittest discover -s tests
-python train.py
+python train.py --fieldplant "D:\Dataset\FieldPlant\classification" --plantdoc "data\plantdoc"
 python evaluate.py --skip-plantdoc
 streamlit run app.py
 ```
 
-The FieldPlant downloader dependency is optional and is installed by `requirements-datasets.txt`. The full training run needs both datasets, TensorFlow, and enough local disk/RAM/accelerator resources. Existing MobileNetV2-only checkpoints are legacy artifacts and are not compatible with the new architecture; training writes `models/plant_disease_efficientnetb0_mobilenetv2.keras`.
+Training needs both datasets, TensorFlow, and sufficient compute resources. Existing MobileNetV2-only checkpoints are legacy artifacts and are not compatible with the new architecture; training writes `models/plant_disease_efficientnetb0_mobilenetv2.keras`.
 
-If FieldPlant access or terms cannot be confirmed, the same pipeline can train on the licensed PlantDoc source alone with `python train.py --sources plantdoc`. Such a checkpoint is a PlantDoc-only baseline, not the requested FieldPlant+PlantDoc combined model.
+If FieldPlant is unavailable, the same pipeline can train on PlantDoc alone with `python train.py --sources plantdoc`; such a checkpoint is not the requested combined-source model.
 
-The default initialization downloads ImageNet weights for both backbones. If the weight host is unavailable, `python train.py --sources plantdoc --no-pretrained` trains both backbones from random initialization end-to-end; expect lower performance and longer convergence.
-
-The included no-pretrained PlantDoc checkpoint scored 4.24% accuracy on its held-out test split (236 images, 28 classes). It is not reliable for diagnosis; the application warns against using its predictions for plant-health decisions. FieldPlant access and usable pretrained weights are still needed for a meaningful combined model.
+The default initialization loads ImageNet weights for both backbones. If those weights cannot be downloaded, `--no-pretrained` trains both backbones from random initialization and will generally need substantially longer to converge.
 
 ## Model and project files
 

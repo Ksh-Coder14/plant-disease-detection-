@@ -4,7 +4,7 @@ from tensorflow.keras import layers, models
 from tensorflow.keras.applications import EfficientNetB0, MobileNetV2
 from config import IMAGE_SIZE
 
-MOBILENET_INPUT_SIZE = (64, 64)
+MOBILENET_INPUT_SIZE = (224, 224)
 
 
 def build_model(num_classes: int, pretrained: bool = True):
@@ -16,16 +16,21 @@ def build_model(num_classes: int, pretrained: bool = True):
     x = layers.RandomRotation(0.08, name="random_rotation")(x)
     x = layers.RandomZoom(0.10, name="random_zoom")(x)
     x = layers.RandomContrast(0.10, name="random_contrast")(x)
+    x = layers.RandomBrightness(0.12, name="random_brightness")(x)
+    x = layers.RandomTranslation(0.05, 0.05, name="random_translation")(x)
 
     weights = "imagenet" if pretrained else None
     feature_extractor = EfficientNetB0(
         input_shape=(*IMAGE_SIZE, 3),
         include_top=False,
         weights=weights,
-        name="efficientnetb0_feature_extractor",
+        name="efficientnetb0",
     )
     feature_extractor.trainable = not pretrained
     features = feature_extractor(x)
+    efficientnet_features = layers.GlobalAveragePooling2D(
+        name="efficientnet_feature_pool"
+    )(features)
 
     # Project EfficientNet's feature map into MobileNetV2's expected [-1, 1]
     # three-channel input space before the second backbone.
@@ -45,6 +50,8 @@ def build_model(num_classes: int, pretrained: bool = True):
     classifier_backbone.trainable = not pretrained
     x = classifier_backbone(features)
     x = layers.GlobalAveragePooling2D(name="global_average_pooling")(x)
+    x = layers.Concatenate(name="feature_fusion")([efficientnet_features, x])
+    x = layers.Dense(512, activation="relu", name="classifier_dense")(x)
     x = layers.Dropout(0.30, name="classifier_dropout")(x)
     outputs = layers.Dense(
         num_classes, activation="softmax", name="class_probabilities"

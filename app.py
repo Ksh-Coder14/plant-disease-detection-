@@ -75,8 +75,8 @@ if page == "Disease diagnosis":
         if accuracy < 0.5:
             st.error(
                 f"This checkpoint achieved {accuracy:.1%} accuracy on "
-                f"{internal_metrics.get('images_evaluated', 0)} held-out PlantDoc "
-                "images. Do not use its predictions to make plant-health decisions."
+                f"{internal_metrics.get('images_evaluated', 0)} held-out combined "
+                "dataset images. Do not use its predictions to make plant-health decisions."
             )
     uploaded = st.file_uploader("Choose a JPG, JPEG, or PNG image", type=["jpg", "jpeg", "png"])
     if uploaded:

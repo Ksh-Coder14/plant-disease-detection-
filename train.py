@@ -5,7 +5,6 @@ import json
 
 import numpy as np
 import tensorflow as tf
-from sklearn.utils.class_weight import compute_class_weight
 import matplotlib.pyplot as plt
 
 from config import (
@@ -20,12 +19,47 @@ from utils import save_json, ensure_output_dirs, load_class_names
 from model import build_model, unfreeze_top_layers
 
 AUTOTUNE = tf.data.AUTOTUNE
-def make_dataset(records, class_to_index, training=False):
-    paths = [record["path"] for record in records]
-    labels = np.asarray(
-        [class_to_index[record["label"]] for record in records], dtype=np.int32
+
+
+def make_balanced_record_dataset(records, class_to_index):
+    """Sample classes uniformly, with replacement for underrepresented classes."""
+    records_by_label = {}
+    for record in records:
+        records_by_label.setdefault(record["label"], []).append(record)
+    if set(records_by_label) != set(class_to_index):
+        raise ValueError("Training records must contain every configured class.")
+
+    class_datasets = []
+    for label in sorted(class_to_index, key=class_to_index.get):
+        class_records = records_by_label[label]
+        paths = [record["path"] for record in class_records]
+        labels = np.full(len(paths), class_to_index[label], dtype=np.int32)
+        class_datasets.append(
+            tf.data.Dataset.from_tensor_slices((paths, labels))
+            .shuffle(
+                len(paths),
+                seed=SEED,
+                reshuffle_each_iteration=True,
+            )
+            .repeat()
+        )
+    return tf.data.Dataset.sample_from_datasets(
+        class_datasets,
+        seed=SEED,
+        stop_on_empty_dataset=False,
     )
-    dataset = tf.data.Dataset.from_tensor_slices((paths, labels))
+
+
+def make_dataset(records, class_to_index, training=False):
+    if training:
+        dataset = make_balanced_record_dataset(records, class_to_index)
+        dataset = dataset.take(len(records))
+    else:
+        paths = [record["path"] for record in records]
+        labels = np.asarray(
+            [class_to_index[record["label"]] for record in records], dtype=np.int32
+        )
+        dataset = tf.data.Dataset.from_tensor_slices((paths, labels))
 
     def load(path, label):
         raw = tf.io.read_file(path)
@@ -35,10 +69,6 @@ def make_dataset(records, class_to_index, training=False):
         return tf.cast(image, tf.float32), label
 
     dataset = dataset.map(load, num_parallel_calls=AUTOTUNE)
-    if training:
-        dataset = dataset.shuffle(
-            min(len(records), 2000), seed=SEED, reshuffle_each_iteration=True
-        )
     return dataset.batch(BATCH_SIZE).prefetch(AUTOTUNE)
 
 
@@ -138,20 +168,16 @@ def main():
     train_ds = make_dataset(splits["train"], class_to_index, training=True)
     val_ds = make_dataset(splits["validation"], class_to_index)
     test_ds = make_dataset(splits["test"], class_to_index)
-    numeric_train_labels = np.asarray(
-        [class_to_index[record["label"]] for record in splits["train"]]
-    )
-    weights = compute_class_weight(
-        class_weight="balanced",
-        classes=np.arange(len(classes)),
-        y=numeric_train_labels,
-    )
-    class_weights = {index: float(weight) for index, weight in enumerate(weights)}
-
-    use_pretrained = not args.no_pretrained and not args.resume
+    use_pretrained = not args.no_pretrained
     model, feature_extractor, classifier_backbone = build_model(
         len(classes), pretrained=use_pretrained
     )
+    if use_pretrained:
+        unfreeze_top_layers(
+            classifier_backbone,
+            trainable_layers=len(classifier_backbone.layers),
+            freeze_batch_norm=True,
+        )
     if args.resume:
         previous = tf.keras.models.load_model(MODEL_PATH)
         if previous.name != model.name or previous.output_shape != model.output_shape:
@@ -162,7 +188,10 @@ def main():
 
     model.compile(
         optimizer=tf.keras.optimizers.Adam(LEARNING_RATE),
-        loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+        loss=tf.keras.losses.SparseCategoricalCrossentropy(
+            from_logits=False,
+            ignore_class=None,
+        ),
         metrics=["accuracy"],
     )
     initial_val_loss = (
@@ -186,14 +215,14 @@ def main():
         train_ds,
         validation_data=val_ds,
         epochs=args.epochs_head,
-        class_weight=class_weights,
+        steps_per_epoch=int(np.ceil(len(splits["train"]) / BATCH_SIZE)),
         callbacks=head_callbacks,
         shuffle=False,
     )
 
     unfreeze_top_layers(
         classifier_backbone,
-        trainable_layers=30,
+        trainable_layers=len(classifier_backbone.layers),
         freeze_batch_norm=use_pretrained,
     )
     unfreeze_top_layers(
@@ -224,7 +253,7 @@ def main():
         train_ds,
         validation_data=val_ds,
         epochs=args.epochs_fine,
-        class_weight=class_weights,
+        steps_per_epoch=int(np.ceil(len(splits["train"]) / BATCH_SIZE)),
         callbacks=fine_tune_callbacks,
         shuffle=False,
     )
