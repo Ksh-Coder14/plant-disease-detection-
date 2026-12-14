@@ -10,7 +10,12 @@ from config import (
     MODEL_PATH, CLASS_NAMES_PATH, METRICS_PATH,
     CONFUSION_MATRIX_PATH, TRAINING_CURVES_PATH, TRAINING_SUMMARY_PATH,
 )
-from utils import load_rgb_image, load_class_names
+from utils import (
+    assess_image_quality,
+    load_class_names,
+    load_original_rgb,
+    load_rgb_image,
+)
 
 st.set_page_config(page_title="Plant Disease Detection", page_icon="🌿", layout="wide")
 
@@ -81,14 +86,31 @@ if page == "Disease diagnosis":
     uploaded = st.file_uploader("Choose a JPG, JPEG, or PNG image", type=["jpg", "jpeg", "png"])
     if uploaded:
         try:
-            image = load_rgb_image(uploaded)
+            original_image = load_original_rgb(uploaded)
+            quality = assess_image_quality(original_image)
+            uploaded.seek(0)
+            model_image = load_rgb_image(uploaded)
             left, right = st.columns([1, 1])
             with left:
-                st.image(image.astype("uint8"), caption="Uploaded leaf image", use_container_width=True)
+                st.image(
+                    original_image,
+                    caption=(
+                        f"Uploaded leaf image - original "
+                        f"{quality['width']} x {quality['height']} pixels"
+                    ),
+                    use_container_width=True,
+                )
+                if quality["status"] == "review":
+                    st.warning("Image quality review: " + " ".join(quality["reasons"]))
+                else:
+                    st.caption(
+                        f"Resolution, contrast, and edge detail appear usable "
+                        f"({quality['width']} x {quality['height']} px)."
+                    )
             with right:
                 if st.button("Analyse image", type="primary", use_container_width=True):
                     with st.spinner("Analysing image..."):
-                        batch = np.expand_dims(image, axis=0)
+                        batch = np.expand_dims(model_image, axis=0)
                         probs = model.predict(batch, verbose=0)[0]
                         ranked = np.argsort(probs)[::-1]
                         best = int(ranked[0])
@@ -96,7 +118,10 @@ if page == "Disease diagnosis":
                     st.success(f"Predicted class: **{class_names[best]}**")
                     st.metric("Model confidence", f"{confidence*100:.2f}%")
                     if confidence < 0.60:
-                        st.warning("Low-confidence prediction. Try a clearer image or consult an agricultural expert.")
+                        st.warning(
+                            "Low-confidence prediction. Review the image quality above "
+                            "and consult an agricultural expert."
+                        )
                     st.write("Top predictions")
                     table = pd.DataFrame({
                         "Class": [class_names[int(i)] for i in ranked[:3]],

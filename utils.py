@@ -40,6 +40,58 @@ def load_rgb_image(image_source, image_size=IMAGE_SIZE):
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValueError("The supplied file is not a valid readable image.") from exc
 
+
+def load_original_rgb(image_source):
+    """Load an image without resizing it for preview and quality inspection."""
+    try:
+        image = Image.open(image_source).convert("RGB")
+        return np.asarray(image, dtype=np.uint8)
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValueError("The supplied file is not a valid readable image.") from exc
+
+
+def assess_image_quality(image_array):
+    """Return basic resolution, contrast, brightness, and sharpness diagnostics."""
+    image = np.asarray(image_array)
+    if image.ndim != 3 or image.shape[2] != 3:
+        return {"status": "unknown", "reasons": ["Image format is not RGB."]}
+
+    height, width = image.shape[:2]
+    gray = (
+        0.299 * image[:, :, 0]
+        + 0.587 * image[:, :, 1]
+        + 0.114 * image[:, :, 2]
+    ).astype(np.float32)
+    grad_x = np.diff(gray, axis=1)
+    grad_y = np.diff(gray, axis=0)
+    edge_strength = (
+        float(np.var(grad_x)) + float(np.var(grad_y))
+    )
+    mean_brightness = float(np.mean(gray))
+    contrast = float(np.std(gray))
+
+    reasons = []
+    if width < 224 or height < 224:
+        reasons.append("Resolution is below 224 × 224.")
+    if edge_strength < 90:
+        reasons.append("The image appears blurred or has very low edge detail.")
+    if contrast < 20:
+        reasons.append("The image has low contrast.")
+    if mean_brightness < 25:
+        reasons.append("The image is too dark.")
+    if mean_brightness > 235:
+        reasons.append("The image is overexposed.")
+
+    return {
+        "status": "good" if not reasons else "review",
+        "reasons": reasons,
+        "width": width,
+        "height": height,
+        "edge_strength": round(edge_strength, 2),
+        "contrast": round(contrast, 2),
+        "mean_brightness": round(mean_brightness, 2),
+    }
+
 def save_json(data, path: Path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
