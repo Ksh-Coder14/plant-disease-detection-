@@ -32,12 +32,34 @@ def list_labeled_images(dataset_dir: Path):
     return np.asarray(paths), np.asarray(labels), [p.name for p in class_dirs]
 
 def load_rgb_image(image_source, image_size=IMAGE_SIZE):
-    """Load a path, bytes stream, or PIL image and resize it for the model input."""
+    """Decode and resize an image using the same TensorFlow path as training."""
+    import tensorflow as tf
+
     try:
-        image = Image.open(image_source).convert("RGB")
-        image = image.resize((image_size[1], image_size[0]), Image.Resampling.BILINEAR)
-        return np.asarray(image, dtype=np.float32)
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        if isinstance(image_source, (str, Path)):
+            encoded = tf.io.read_file(str(image_source))
+            image = tf.io.decode_image(
+                encoded, channels=3, expand_animations=False
+            )
+        elif isinstance(image_source, Image.Image):
+            image = tf.convert_to_tensor(
+                np.asarray(image_source.convert("RGB"), dtype=np.uint8)
+            )
+        elif isinstance(image_source, np.ndarray):
+            image = tf.convert_to_tensor(image_source)
+        else:
+            encoded = (
+                image_source.read()
+                if hasattr(image_source, "read")
+                else image_source
+            )
+            image = tf.io.decode_image(
+                encoded, channels=3, expand_animations=False
+            )
+        image.set_shape([None, None, 3])
+        image = tf.image.resize(image, image_size)
+        return image.numpy().astype(np.float32)
+    except (tf.errors.OpError, OSError, TypeError, ValueError) as exc:
         raise ValueError("The supplied file is not a valid readable image.") from exc
 
 

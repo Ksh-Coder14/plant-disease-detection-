@@ -1,30 +1,62 @@
 {
   "model": "plant_disease_efficientnetb0_mobilenetv2",
   "model_checkpoint_mtime_ns": 1797257737055203300,
+  "internal_validation": {
+    "dataset": "validation",
+    "images_evaluated": 1471,
+    "raw_class_accuracy": 0.5023793337865398,
+    "accuracy": 0.5023793337865398,
+    "macro_precision": 0.4538118630263251,
+    "macro_recall": 0.47943586351496315,
+    "macro_f1": 0.39984383349507685
+  },
   "internal_test": {
     "dataset": "fieldplant + plantdoc/internal test",
     "images_evaluated": 1478,
-    "accuracy": 0.5392422192151556,
-    "macro_precision": 0.4408685420952564,
-    "macro_recall": 0.5203057044213817,
-    "macro_f1": 0.4151198865933918
+    "raw_class_accuracy": 0.5094722598105548,
+    "accuracy": 0.5094722598105548,
+    "macro_precision": 0.4385461476626814,
+    "macro_recall": 0.49481653880016935,
+    "macro_f1": 0.37203611148441185
+  },
+  "source_validation": {
+    "fieldplant": {
+      "dataset": "fieldplant/validation",
+      "images_evaluated": 1119,
+      "raw_class_accuracy": 0.5379803395889187,
+      "accuracy": 0.5379803395889187,
+      "macro_precision": 0.4116770469044877,
+      "macro_recall": 0.5414650846267022,
+      "macro_f1": 0.3987499223282218
+    },
+    "plantdoc": {
+      "dataset": "plantdoc/validation",
+      "images_evaluated": 352,
+      "raw_class_accuracy": 0.38920454545454547,
+      "accuracy": 0.38920454545454547,
+      "macro_precision": 0.5259073849904723,
+      "macro_recall": 0.4039687461804335,
+      "macro_f1": 0.4068462511441146
+    }
   },
   "source_test": {
     "fieldplant": {
       "dataset": "fieldplant/test",
       "images_evaluated": 1242,
-      "accuracy": 0.5684380032206119,
-      "macro_precision": 0.44280863898965334,
-      "macro_recall": 0.6226425013013407,
-      "macro_f1": 0.4570920674715709
+      "raw_class_accuracy": 0.538647342995169,
+      "accuracy": 0.538647342995169,
+      "macro_precision": 0.4232799056046084,
+      "macro_recall": 0.5816070644698733,
+      "macro_f1": 0.41007826022641863
     },
     "plantdoc": {
       "dataset": "plantdoc/test",
       "images_evaluated": 236,
-      "accuracy": 0.3855932203389831,
-      "macro_precision": 0.48772531075162645,
-      "macro_recall": 0.3939353856020524,
-      "macro_f1": 0.3810793550962939
+      "raw_class_accuracy": 0.3559322033898305,
+      "accuracy": 0.3559322033898305,
+      "macro_precision": 0.43520426761167497,
+      "macro_recall": 0.3714486131152798,
+      "macro_f1": 0.33176322213104137
     }
   },
   "plantdoc_external": {

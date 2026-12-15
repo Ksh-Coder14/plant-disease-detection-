@@ -1,11 +1,38 @@
+import io
 import unittest
 
 import numpy as np
 
-from utils import assess_image_quality, load_original_rgb
+from utils import assess_image_quality, load_original_rgb, load_rgb_image
 
 
 class ImageHandlingTests(unittest.TestCase):
+    def test_model_input_resize_matches_training_pipeline(self):
+        from PIL import Image
+        import tempfile
+        from pathlib import Path
+        import tensorflow as tf
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "leaf.png"
+            source = np.zeros((257, 181, 3), dtype=np.uint8)
+            source[31:190, 45:120] = (32, 180, 90)
+            Image.fromarray(source).save(path)
+
+            expected = tf.image.resize(
+                tf.io.decode_image(
+                    tf.io.read_file(str(path)),
+                    channels=3,
+                    expand_animations=False,
+                ),
+                (224, 224),
+            ).numpy()
+            actual = load_rgb_image(path)
+            uploaded = load_rgb_image(io.BytesIO(path.read_bytes()))
+
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_array_equal(uploaded, expected)
+
     def test_original_loader_preserves_resolution(self):
         from PIL import Image
         import tempfile

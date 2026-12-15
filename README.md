@@ -28,9 +28,11 @@ The verified FieldPlant archive contains 5,156 source images, 5,156 matching ann
 
 The current training coverage is still inadequate for many labels: Apple Scab Leaf has 71 training images, Potato leaf early blight 92, Potato leaf late blight 82, Cherry leaf 40, and Soyabean leaf 48. Corn Charcoal has 1 image and Tomato bacterial wilt has 2. See `outputs/data_split.csv` for the full split counts. Collect more distinct, correctly diagnosed field images for these classes before relying on fine-grained disease predictions.
 
-## Previous flat-model held-out run
+## Current flat-model held-out evaluation
 
-The current EfficientNetB0 + MobileNetV2 fused checkpoint achieved **53.92% top-1 accuracy** across the combined 1,478-image held-out test set, **56.84%** on the 1,242 FieldPlant test crops, and **38.56%** on the 236 PlantDoc test images. Macro F1 was 41.51% combined. This result does not meet a 95% accuracy target and is not reliable enough for diagnosis. The 50-class output is strongly imbalanced, including rare classes with very little held-out evidence.
+Training and inference now use the same TensorFlow image decoding and resize path. With this consistent preprocessing, the current EfficientNetB0 + MobileNetV2 fused checkpoint achieved **50.95% top-1 accuracy** across the combined 1,478-image held-out test set, **53.86%** on the 1,242 FieldPlant test crops, and **35.59%** on the 236 PlantDoc test images. Combined macro F1 was 37.20%. The earlier 53.92% figure used a different inference resize path and is superseded. These results do not meet a 95% accuracy target and are not reliable enough for diagnosis; the 50-class output is strongly imbalanced, including rare classes with very little held-out evidence.
+
+A plant-head candidate was trained for 2 classifier-head and 4 fine-tuning epochs. On the same held-out set and preprocessing path, its raw class accuracy was **46.68%**, its plant accuracy was **62.18%**, and its plant-constrained class accuracy was **28.89%**. It was therefore rejected and is not used by the app. The existing flat model remains active; adding a hierarchy by itself did not improve accuracy.
 
 Install the training dependencies (Python 3.10 or 3.11 recommended):
 
