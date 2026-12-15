@@ -17,7 +17,7 @@ from config import (
     HIERARCHICAL_CLASS_NAMES_PATH, PLANT_NAMES_PATH,
 )
 from dataset_pipeline import load_class_mapping, load_combined_splits
-from utils import save_json, ensure_output_dirs, load_class_names
+from utils import ensure_output_dirs, file_sha256, load_class_names, save_json
 from model import build_model, unfreeze_top_layers
 from plant_taxonomy import (
     decode_hierarchical_predictions,
@@ -485,6 +485,7 @@ def main():
         "resumed": args.resume,
         "checkpoint": str(HIERARCHICAL_MODEL_PATH),
         "checkpoint_mtime_ns": HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns,
+        "checkpoint_sha256": file_sha256(HIERARCHICAL_MODEL_PATH),
     }
     save_json(summary, TRAINING_SUMMARY_PATH)
     plot_history(history_head, history_fine, TRAINING_CURVES_PATH)

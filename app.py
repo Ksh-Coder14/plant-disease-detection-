@@ -17,6 +17,8 @@ from utils import (
     load_class_names,
     load_original_rgb,
     load_rgb_image,
+    file_sha256,
+    checkpoint_matches,
 )
 from plant_taxonomy import decode_hierarchical_predictions, plant_for_class
 
@@ -43,12 +45,23 @@ def load_artifacts(
     plants = load_class_names(plants_path) if plants_path else None
     return model, classes, plants
 
-def load_current_internal_metrics(model_modified_ns):
+@st.cache_data(show_spinner=False)
+def cached_file_sha256(path, modified_ns):
+    return file_sha256(path)
+
+
+def load_current_internal_metrics(model_modified_ns, model_sha256):
     if not METRICS_PATH.exists():
         return None
     with METRICS_PATH.open(encoding="utf-8") as f:
         metrics = json.load(f)
-    if metrics.get("model_checkpoint_mtime_ns") != model_modified_ns:
+    if not checkpoint_matches(
+        metrics,
+        model_sha256,
+        model_modified_ns,
+        "model_checkpoint_sha256",
+        "model_checkpoint_mtime_ns",
+    ):
         return None
     return metrics.get("internal_test")
 
@@ -62,13 +75,19 @@ def is_approved_hierarchical_checkpoint():
         return False
     with HIERARCHICAL_APPROVAL_PATH.open(encoding="utf-8") as file:
         approval = json.load(file)
-    if not isinstance(approval, dict) or "checkpoint_mtime_ns" not in approval:
+    if not isinstance(approval, dict) or not (
+        "checkpoint_sha256" in approval or "checkpoint_mtime_ns" in approval
+    ):
         raise ValueError(
             f"Invalid model approval record: {HIERARCHICAL_APPROVAL_PATH}"
         )
-    return (
-        approval["checkpoint_mtime_ns"]
-        == HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns
+    model_modified_ns = HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns
+    return checkpoint_matches(
+        approval,
+        file_sha256(HIERARCHICAL_MODEL_PATH),
+        model_modified_ns,
+        "checkpoint_sha256",
+        "checkpoint_mtime_ns",
     )
 
 
@@ -84,6 +103,10 @@ else:
     active_plants_path = None
 model_mtime = (
     active_model_path.stat().st_mtime_ns if active_model_path.exists() else None
+)
+model_sha256 = (
+    cached_file_sha256(active_model_path, model_mtime)
+    if model_mtime is not None else None
 )
 classes_mtime = (
     active_classes_path.stat().st_mtime_ns if active_classes_path.exists() else None
@@ -113,7 +136,7 @@ if model is None:
 
 if page == "Disease diagnosis":
     st.subheader("Upload a leaf image")
-    internal_metrics = load_current_internal_metrics(model_mtime)
+    internal_metrics = load_current_internal_metrics(model_mtime, model_sha256)
     if internal_metrics is None:
         st.warning(
             "No evaluation results match this checkpoint. Run `python evaluate.py` "
@@ -245,8 +268,12 @@ elif page == "Model performance":
     if METRICS_PATH.exists():
         with METRICS_PATH.open(encoding="utf-8") as f:
             metrics = json.load(f)
-        metrics_are_current = (
-            metrics.get("model_checkpoint_mtime_ns") == model_mtime
+        metrics_are_current = checkpoint_matches(
+            metrics,
+            model_sha256,
+            model_mtime,
+            "model_checkpoint_sha256",
+            "model_checkpoint_mtime_ns",
         )
         if metrics_are_current:
             internal = metrics.get("internal_test", {})
@@ -279,8 +306,12 @@ elif page == "Model performance":
     if TRAINING_SUMMARY_PATH.exists():
         with TRAINING_SUMMARY_PATH.open(encoding="utf-8") as f:
             summary = json.load(f)
-        training_summary_is_current = (
-            summary.get("checkpoint_mtime_ns") == model_mtime
+        training_summary_is_current = checkpoint_matches(
+            summary,
+            model_sha256,
+            model_mtime,
+            "checkpoint_sha256",
+            "checkpoint_mtime_ns",
         )
     if training_summary_is_current and TRAINING_CURVES_PATH.exists():
         st.image(str(TRAINING_CURVES_PATH), caption="Training and validation curves", use_container_width=True)

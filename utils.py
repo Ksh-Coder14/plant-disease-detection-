@@ -1,10 +1,27 @@
 """Shared image, dataset, and reporting helpers."""
+import hashlib
 import json
 from pathlib import Path
 from typing import Iterable
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from config import ALLOWED_EXTENSIONS, IMAGE_SIZE
+
+def file_sha256(path: Path):
+    """Return a content-based SHA-256 fingerprint for a file."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def checkpoint_matches(record, content_sha256, modified_ns, sha_key, mtime_key):
+    """Match checkpoint metadata by content, with mtime support for old records."""
+    if sha_key in record:
+        return record[sha_key] == content_sha256
+    return record.get(mtime_key) == modified_ns
+
 
 def list_labeled_images(dataset_dir: Path):
     """Read an image-folder dataset: dataset_dir/class_name/image.ext."""

@@ -62,5 +62,6 @@
   "plantdoc_external": {
     "status": "not_evaluated",
     "reason": "PlantDoc folder not supplied or evaluation skipped."
-  }
+  },
+  "model_checkpoint_sha256": "2d475a829995673b6683d7361c75c28fed992aaba6458359596307e3e15e184a"
 }

@@ -18,7 +18,14 @@ from config import (
     HIERARCHICAL_APPROVAL_PATH,
 )
 from dataset_pipeline import load_class_mapping
-from utils import list_labeled_images, load_class_names, load_rgb_image, save_json
+from utils import (
+    checkpoint_matches,
+    file_sha256,
+    list_labeled_images,
+    load_class_names,
+    load_rgb_image,
+    save_json,
+)
 from plant_taxonomy import decode_hierarchical_predictions, plant_for_class
 
 def predict_paths(model, paths):
@@ -89,13 +96,18 @@ def main():
         approval = json.loads(
             HIERARCHICAL_APPROVAL_PATH.read_text(encoding="utf-8")
         )
-        if not isinstance(approval, dict) or "checkpoint_mtime_ns" not in approval:
+        if not isinstance(approval, dict) or not (
+            "checkpoint_sha256" in approval or "checkpoint_mtime_ns" in approval
+        ):
             raise ValueError(
                 f"Invalid model approval record: {HIERARCHICAL_APPROVAL_PATH}"
             )
-        approved_hierarchical = (
-            approval["checkpoint_mtime_ns"]
-            == HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns
+        approved_hierarchical = checkpoint_matches(
+            approval,
+            file_sha256(HIERARCHICAL_MODEL_PATH),
+            HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns,
+            "checkpoint_sha256",
+            "checkpoint_mtime_ns",
         )
     if args.candidate:
         model_path = HIERARCHICAL_MODEL_PATH
@@ -165,6 +177,7 @@ def main():
     all_metrics = {
         "model": model.name,
         "model_checkpoint_mtime_ns": model_path.stat().st_mtime_ns,
+        "model_checkpoint_sha256": file_sha256(model_path),
         "internal_validation": validation_metrics,
         "internal_test": internal,
         "source_validation": {},

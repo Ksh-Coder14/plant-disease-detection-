@@ -3,10 +3,54 @@ import unittest
 
 import numpy as np
 
-from utils import assess_image_quality, load_original_rgb, load_rgb_image
+from utils import (
+    assess_image_quality,
+    checkpoint_matches,
+    file_sha256,
+    load_original_rgb,
+    load_rgb_image,
+)
 
 
 class ImageHandlingTests(unittest.TestCase):
+    def test_checkpoint_fingerprint_is_stable_across_file_timestamps(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "checkpoint.bin"
+            path.write_bytes(b"checkpoint contents")
+            digest = file_sha256(path)
+            path.touch()
+
+            self.assertTrue(
+                checkpoint_matches(
+                    {"checkpoint_sha256": digest},
+                    file_sha256(path),
+                    path.stat().st_mtime_ns,
+                    "checkpoint_sha256",
+                    "checkpoint_mtime_ns",
+                )
+            )
+            self.assertFalse(
+                checkpoint_matches(
+                    {"checkpoint_sha256": "different"},
+                    digest,
+                    path.stat().st_mtime_ns,
+                    "checkpoint_sha256",
+                    "checkpoint_mtime_ns",
+                )
+            )
+            self.assertTrue(
+                checkpoint_matches(
+                    {"checkpoint_mtime_ns": 123},
+                    digest,
+                    123,
+                    "checkpoint_sha256",
+                    "checkpoint_mtime_ns",
+                )
+            )
+
     def test_model_input_resize_matches_training_pipeline(self):
         from PIL import Image
         import tempfile
