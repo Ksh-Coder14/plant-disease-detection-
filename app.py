@@ -9,6 +9,8 @@ import pandas as pd
 from config import (
     MODEL_PATH, CLASS_NAMES_PATH, METRICS_PATH,
     CONFUSION_MATRIX_PATH, TRAINING_CURVES_PATH, TRAINING_SUMMARY_PATH,
+    HIERARCHICAL_MODEL_PATH, HIERARCHICAL_CLASS_NAMES_PATH, PLANT_NAMES_PATH,
+    HIERARCHICAL_APPROVAL_PATH,
 )
 from utils import (
     assess_image_quality,
@@ -16,6 +18,7 @@ from utils import (
     load_original_rgb,
     load_rgb_image,
 )
+from plant_taxonomy import decode_hierarchical_predictions, plant_for_class
 
 st.set_page_config(page_title="Plant Disease Detection", page_icon="🌿", layout="wide")
 
@@ -29,12 +32,16 @@ h1, h2, h3 {color: #174d2a;}
 """, unsafe_allow_html=True)
 
 @st.cache_resource
-def load_artifacts(model_modified_ns, classes_modified_ns):
-    if not MODEL_PATH.exists() or not CLASS_NAMES_PATH.exists():
-        return None, None
-    model = tf.keras.models.load_model(MODEL_PATH)
-    classes = load_class_names(CLASS_NAMES_PATH)
-    return model, classes
+def load_artifacts(
+    model_path, model_modified_ns, classes_path, classes_modified_ns,
+    plants_path=None, plants_modified_ns=None,
+):
+    if not model_path.exists() or not classes_path.exists():
+        return None, None, None
+    model = tf.keras.models.load_model(model_path)
+    classes = load_class_names(classes_path)
+    plants = load_class_names(plants_path) if plants_path else None
+    return model, classes, plants
 
 def load_current_internal_metrics(model_modified_ns):
     if not METRICS_PATH.exists():
@@ -45,17 +52,54 @@ def load_current_internal_metrics(model_modified_ns):
         return None
     return metrics.get("internal_test")
 
-def predict(model, image_array):
-    batch = np.expand_dims(image_array, axis=0).astype(np.float32)
-    probabilities = model.predict(batch, verbose=0)[0]
-    order = np.argsort(probabilities)[::-1]
-    return [(classes_idx, float(probabilities[classes_idx])) for classes_idx in order]
+def is_approved_hierarchical_checkpoint():
+    if not (
+        HIERARCHICAL_MODEL_PATH.exists()
+        and HIERARCHICAL_CLASS_NAMES_PATH.exists()
+        and PLANT_NAMES_PATH.exists()
+        and HIERARCHICAL_APPROVAL_PATH.exists()
+    ):
+        return False
+    with HIERARCHICAL_APPROVAL_PATH.open(encoding="utf-8") as file:
+        approval = json.load(file)
+    if not isinstance(approval, dict) or "checkpoint_mtime_ns" not in approval:
+        raise ValueError(
+            f"Invalid model approval record: {HIERARCHICAL_APPROVAL_PATH}"
+        )
+    return (
+        approval["checkpoint_mtime_ns"]
+        == HIERARCHICAL_MODEL_PATH.stat().st_mtime_ns
+    )
+
 
 st.title("🌿 AI-Based Plant Leaf Disease Detection")
 st.caption("EfficientNetB0 → MobileNetV2 • Transfer Learning • Streamlit")
-model_mtime = MODEL_PATH.stat().st_mtime_ns if MODEL_PATH.exists() else None
-classes_mtime = CLASS_NAMES_PATH.stat().st_mtime_ns if CLASS_NAMES_PATH.exists() else None
-model, class_names = load_artifacts(model_mtime, classes_mtime)
+if is_approved_hierarchical_checkpoint():
+    active_model_path = HIERARCHICAL_MODEL_PATH
+    active_classes_path = HIERARCHICAL_CLASS_NAMES_PATH
+    active_plants_path = PLANT_NAMES_PATH
+else:
+    active_model_path = MODEL_PATH
+    active_classes_path = CLASS_NAMES_PATH
+    active_plants_path = None
+model_mtime = (
+    active_model_path.stat().st_mtime_ns if active_model_path.exists() else None
+)
+classes_mtime = (
+    active_classes_path.stat().st_mtime_ns if active_classes_path.exists() else None
+)
+plants_mtime = (
+    active_plants_path.stat().st_mtime_ns
+    if active_plants_path and active_plants_path.exists() else None
+)
+model, class_names, plant_names = load_artifacts(
+    active_model_path,
+    model_mtime,
+    active_classes_path,
+    classes_mtime,
+    active_plants_path,
+    plants_mtime,
+)
 
 with st.sidebar:
     st.header("Project")
@@ -111,24 +155,85 @@ if page == "Disease diagnosis":
                 if st.button("Analyse image", type="primary", use_container_width=True):
                     with st.spinner("Analysing image..."):
                         batch = np.expand_dims(model_image, axis=0)
-                        probs = model.predict(batch, verbose=0)[0]
+                        outputs = model.predict(batch, verbose=0)
+                    if isinstance(outputs, dict) and plant_names:
+                        class_probabilities = outputs["class_probabilities"]
+                        plant_probabilities = outputs["plant_probabilities"]
+                        predicted, predicted_plants, conditional = (
+                            decode_hierarchical_predictions(
+                                class_probabilities,
+                                plant_probabilities,
+                                class_names,
+                                plant_names,
+                            )
+                        )
+                        best = int(predicted[0])
+                        plant_index = int(predicted_plants[0])
+                        plant_score = float(plant_probabilities[0, plant_index])
+                        class_score = float(conditional[0, best])
+                        compatible_indices = [
+                            index for index, name in enumerate(class_names)
+                            if plant_for_class(name) == plant_names[plant_index]
+                        ]
+                        ranked = sorted(
+                            compatible_indices,
+                            key=lambda index: conditional[0, index],
+                            reverse=True,
+                        )
+                        a, b = st.columns(2)
+                        a.metric("Plant score", f"{plant_score * 100:.2f}%")
+                        b.metric("Class score within plant", f"{class_score * 100:.2f}%")
+                        confidence = min(plant_score, class_score)
+                        prediction_text = (
+                            f"Plant: **{plant_names[plant_index]}**  \n"
+                            f"Class: **{class_names[best]}**"
+                        )
+                    else:
+                        probs = outputs[0]
                         ranked = np.argsort(probs)[::-1]
                         best = int(ranked[0])
                         confidence = float(probs[best])
-                    st.success(f"Predicted class: **{class_names[best]}**")
-                    st.metric("Model confidence", f"{confidence*100:.2f}%")
+                        st.metric("Model confidence", f"{confidence*100:.2f}%")
+                        prediction_text = f"Leading class: **{class_names[best]}**"
+                        st.warning(
+                            "This is the older flat classifier; it has no separate "
+                            "plant-type check. A plant-aware checkpoint will be used "
+                            "only after it passes held-out evaluation."
+                        )
+                    if confidence < 0.20:
+                        st.warning(
+                            f"Model is uncertain; treat this as a possible candidate, "
+                            f"not a diagnosis. {prediction_text}"
+                        )
+                    else:
+                        st.success(prediction_text)
                     if confidence < 0.60:
                         st.warning(
-                            "Low-confidence prediction. Review the image quality above "
-                            "and consult an agricultural expert."
+                            "Low model score. The class may be wrong even if the image "
+                            "quality is usable; consult an agricultural expert."
                         )
                     st.write("Top predictions")
-                    table = pd.DataFrame({
-                        "Class": [class_names[int(i)] for i in ranked[:3]],
-                        "Probability": [f"{probs[i]*100:.2f}%" for i in ranked[:3]]
-                    })
+                    if isinstance(outputs, dict) and plant_names:
+                        table = pd.DataFrame({
+                            "Class": [class_names[int(i)] for i in ranked[:3]],
+                            "Probability": [
+                                f"{conditional[0, i] * 100:.2f}%"
+                                for i in ranked[:3]
+                            ],
+                        })
+                    else:
+                        table = pd.DataFrame({
+                            "Class": [class_names[int(i)] for i in ranked[:3]],
+                            "Probability": [
+                                f"{outputs[0, i] * 100:.2f}%"
+                                for i in ranked[:3]
+                            ],
+                        })
                     st.dataframe(table, hide_index=True, use_container_width=True)
-                    st.caption("Confidence is the model's predicted probability, not a guarantee of diagnosis.")
+                    st.caption(
+                        "Scores are model outputs, not calibrated probabilities or a "
+                        "guarantee of diagnosis."
+                    )
         except ValueError as exc:
             st.error(str(exc))
     else:
@@ -183,12 +288,12 @@ elif page == "Model performance":
 else:
     st.subheader("About this project")
     st.write("""
-    This application demonstrates plant leaf image classification using an
-    EfficientNetB0 feature extractor followed by a MobileNetV2 classifier. A user
-    uploads a leaf image, the model resizes it to 224 × 224 pixels, and the trained
-    model predicts one of the combined plant/disease classes.
+    This application uses EfficientNetB0 and MobileNetV2 for leaf features and
+    predicts plant type separately from the combined plant/disease class. The
+    disease-class prediction is restricted to the predicted plant to avoid
+    impossible cross-plant labels.
     """)
-    st.write("**Model:** EfficientNetB0 feature extraction followed by MobileNetV2 classification.")
+    st.write("**Model:** EfficientNetB0 + MobileNetV2 feature fusion with plant and class heads.")
     st.write("**Input:** RGB plant leaf image.")
     st.write("**Output:** Predicted training class and confidence score.")
     st.write("**Supported classes:** " + ", ".join(class_names))

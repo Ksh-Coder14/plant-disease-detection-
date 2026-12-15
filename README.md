@@ -1,6 +1,6 @@
 # Plant Disease Detection
 
-Image classification for plant species and disease using an EfficientNetB0 feature extractor and a MobileNetV2 identification branch. EfficientNetB0 extracts 224 × 224 image features; projected feature maps feed MobileNetV2, while pooled EfficientNet features and MobileNetV2 features are fused for the final combined plant/disease classifier. The model accepts 224 × 224 RGB images and predicts the combined plant/disease labels saved in `models/class_names_efficientnetb0_mobilenetv2.json`.
+Image classification for plant species and disease using EfficientNetB0 and MobileNetV2. EfficientNetB0 extracts 224 × 224 image features; projected feature maps feed MobileNetV2, and both feature streams are fused. The experimental hierarchical model has separate plant-type and combined plant/disease outputs. If evaluation shows it is suitable and it is approved, inference can choose the disease class only from the plant predicted by the plant head. This consistency check does not guarantee the plant or disease is correct; uncertain outputs must be reviewed. Until then, the app continues using the existing flat classifier.
 
 ## Datasets and terms
 
@@ -22,11 +22,13 @@ PlantDoc comes from its pinned public GitHub release. The FieldPlant archive was
 
 `plantdoc_class_map.json` contains explicit PlantDoc-to-canonical aliases for two grape classes. Add mappings only when class meanings genuinely match; unmapped labels retain their original names. FieldPlant labels also retain their source names unless the file is extended with a `"fieldplant"` mapping object. This avoids silently equating distinct disease taxonomies.
 
-`train.py` combines both sources and writes `outputs/data_split.csv` with path, canonical label, source, and split columns. PlantDoc's official test set is preserved. The FieldPlant YOLO boxes are cropped into leaf images; all crops from a single source photo stay in the same reproducible train/validation/test split to prevent image leakage. Augmentation is applied only during training. The run writes a best-validation checkpoint, class names, a training summary, and curves.
+`train.py` combines both sources and writes `outputs/data_split.csv` with path, canonical label, source, and split columns. PlantDoc's official test set is preserved. The FieldPlant YOLO boxes are cropped into leaf images; all crops from a single source photo stay in the same reproducible train/validation/test split to prevent image leakage. Augmentation is applied only during training. The run writes a best-validation candidate checkpoint, class names, a training summary, and curves.
 
 The verified FieldPlant archive contains 5,156 source images, 5,156 matching annotation files, and 27 labels; the annotations produce 8,580 leaf crops. The current combined split has 8,203 training, 1,471 validation, and 1,478 test images across 50 classes. Training samples classes uniformly with replacement to reduce the strong source-class imbalance; validation and test retain their natural class frequencies.
 
-## Latest held-out run
+The current training coverage is still inadequate for many labels: Apple Scab Leaf has 71 training images, Potato leaf early blight 92, Potato leaf late blight 82, Cherry leaf 40, and Soyabean leaf 48. Corn Charcoal has 1 image and Tomato bacterial wilt has 2. See `outputs/data_split.csv` for the full split counts. Collect more distinct, correctly diagnosed field images for these classes before relying on fine-grained disease predictions.
+
+## Previous flat-model held-out run
 
 The current EfficientNetB0 + MobileNetV2 fused checkpoint achieved **53.92% top-1 accuracy** across the combined 1,478-image held-out test set, **56.84%** on the 1,242 FieldPlant test crops, and **38.56%** on the 236 PlantDoc test images. Macro F1 was 41.51% combined. This result does not meet a 95% accuracy target and is not reliable enough for diagnosis. The 50-class output is strongly imbalanced, including rare classes with very little held-out evidence.
 
@@ -40,7 +42,9 @@ python evaluate.py --skip-plantdoc
 streamlit run app.py
 ```
 
-Training needs both datasets, TensorFlow, and sufficient compute resources. Existing MobileNetV2-only checkpoints are legacy artifacts and are not compatible with the new architecture; training writes `models/plant_disease_efficientnetb0_mobilenetv2.keras`.
+Training needs both datasets, TensorFlow, and sufficient compute resources. `python train.py` writes the hierarchical checkpoint and labels separately from the legacy checkpoint. It warm-starts matching layers from the existing combined classifier when available, adds an auxiliary plant-type output, retains uniform-by-class sampling for the disease head, and loss-weights plant supervision to compensate for plants represented by different numbers of classes. The app uses the plant-aware checkpoint only when a matching approval record exists; until it is approved, it clearly identifies and uses the legacy flat classifier. Use `python evaluate.py --candidate` to evaluate an experimental checkpoint without overwriting the active model's saved metrics.
+
+The prior flat checkpoint's held-out accuracy was 53.92% on 1,478 images. The hierarchical model must be evaluated on the same held-out split after training; no target such as 95% is guaranteed by this data or architecture.
 
 If FieldPlant is unavailable, the same pipeline can train on PlantDoc alone with `python train.py --sources plantdoc`; such a checkpoint is not the requested combined-source model.
 
@@ -50,8 +54,9 @@ The default initialization loads ImageNet weights for both backbones. If those w
 
 | File | Purpose |
 |---|---|
-| `model.py` | EfficientNetB0 feature extractor followed by MobileNetV2 classifier |
+| `model.py` | EfficientNetB0/MobileNetV2 feature fusion with plant and class heads |
 | `dataset_pipeline.py` | Source discovery, explicit class mapping, and deterministic splits |
+| `plant_taxonomy.py` | Plant label parsing and plant-constrained class decoding |
 | `download_datasets.py` | Pinned PlantDoc download and authenticated Roboflow FieldPlant export |
 | `train.py` | Combined training, class balancing, fine-tuning, checkpoints, and test metrics |
 | `evaluate.py` | Evaluation on the saved test split and optional mapped PlantDoc images |

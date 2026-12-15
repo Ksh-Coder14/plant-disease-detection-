@@ -16,12 +16,30 @@ CLASS_NAMES_PATH = Path(os.getenv(
     "CLASS_NAMES_PATH",
     MODEL_DIR / "class_names_efficientnetb0_mobilenetv2.json",
 ))
+HIERARCHICAL_MODEL_PATH = Path(os.getenv(
+    "HIERARCHICAL_MODEL_PATH",
+    MODEL_DIR / "plant_disease_hierarchical_efficientnetb0_mobilenetv2.keras",
+))
+HIERARCHICAL_CLASS_NAMES_PATH = Path(os.getenv(
+    "HIERARCHICAL_CLASS_NAMES_PATH",
+    MODEL_DIR / "class_names_hierarchical_efficientnetb0_mobilenetv2.json",
+))
+PLANT_NAMES_PATH = Path(os.getenv(
+    "PLANT_NAMES_PATH",
+    MODEL_DIR / "plant_names_hierarchical_efficientnetb0_mobilenetv2.json",
+))
+HIERARCHICAL_APPROVAL_PATH = Path(os.getenv(
+    "HIERARCHICAL_APPROVAL_PATH",
+    MODEL_DIR / "hierarchical_model_approved.json",
+))
 SPLIT_FILE = OUTPUT_DIR / "data_split.csv"
 METRICS_PATH = OUTPUT_DIR / "metrics.json"
 CLASSIFICATION_REPORT_PATH = OUTPUT_DIR / "classification_report.txt"
 CONFUSION_MATRIX_PATH = OUTPUT_DIR / "confusion_matrix.png"
 TRAINING_CURVES_PATH = OUTPUT_DIR / "training_curves.png"
-TRAINING_SUMMARY_PATH = OUTPUT_DIR / "combined_training_summary.json"
+TRAINING_SUMMARY_PATH = Path(os.getenv(
+    "TRAINING_SUMMARY_PATH", OUTPUT_DIR / "combined_training_summary.json"
+))
 PLANTDOC_CLASS_MAP_PATH = ROOT_DIR / "plantdoc_class_map.json"
 
 IMAGE_SIZE = (224, 224)
