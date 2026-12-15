@@ -1,4 +1,4 @@
-"""Adapt the PlantVillage classifier to grape field photos with replay training."""
+"""Optionally adapt the combined classifier to held-out PlantDoc field photos."""
 import csv
 import json
 from pathlib import Path
@@ -7,15 +7,14 @@ import numpy as np
 import tensorflow as tf
 
 from config import (
-    BATCH_SIZE, IMAGE_SIZE, MODEL_PATH, OUTPUT_DIR, PLANTDOC_DIR, SEED,
-    SPLIT_FILE, TRAIN_DATA_DIR
+    BATCH_SIZE, IMAGE_SIZE, MODEL_PATH, OUTPUT_DIR, SEED, SPLIT_FILE
 )
 from model import unfreeze_top_layers
 from utils import load_class_names, load_rgb_image, save_json
 
-PLANTDOC_SOURCE = PLANTDOC_DIR.parent / "plantdoc-source" / "PlantDoc-Dataset-master"
-CLASS_MAP_PATH = Path(__file__).resolve().parent / "plantdoc_class_map.json"
-CANDIDATE_PATH = MODEL_PATH.with_name("plant_disease_mobilenetv2_field_candidate.keras")
+CANDIDATE_PATH = MODEL_PATH.with_name(
+    "plant_disease_efficientnetb0_mobilenetv2_field_candidate.keras"
+)
 REPORT_PATH = OUTPUT_DIR / "plantdoc_adaptation.json"
 REPLAY_PER_CLASS = 64
 VALIDATION_PER_CLASS = 32
@@ -23,36 +22,17 @@ MAX_EPOCHS = 6
 AUTOTUNE = tf.data.AUTOTUNE
 
 
-def image_paths(folder):
-    extensions = {".jpg", ".jpeg", ".png", ".bmp"}
-    return sorted(
-        path for path in Path(folder).rglob("*")
-        if path.is_file() and path.suffix.lower() in extensions
-    )
-
-
-def read_plantdoc(split, mapping, class_to_index):
-    paths, labels = [], []
-    split_dir = PLANTDOC_SOURCE / split
-    if not split_dir.is_dir():
-        raise FileNotFoundError(f"PlantDoc split not found: {split_dir}")
-    for folder in sorted(path for path in split_dir.iterdir() if path.is_dir()):
-        target = mapping.get(folder.name)
-        if target not in class_to_index:
-            continue
-        for path in image_paths(folder):
-            paths.append(str(path))
-            labels.append(class_to_index[target])
-    return paths, labels
-
-
-def read_plantvillage_split(split_name):
+def read_split(source, split_name, class_to_index):
     paths, labels = [], []
     with SPLIT_FILE.open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
-            if row["split"] == split_name:
+            if (
+                row.get("source") == source
+                and row["split"] == split_name
+                and row["label"] in class_to_index
+            ):
                 paths.append(row["path"])
-                labels.append(row["label"])
+                labels.append(class_to_index[row["label"]])
     return paths, labels
 
 
@@ -76,33 +56,16 @@ def make_dataset(paths, labels, training=False):
 
 def sample_by_class(paths, labels, class_names, limit, rng):
     selected_paths, selected_labels = [], []
-    for class_index, class_name in enumerate(class_names):
-        indices = [i for i, label in enumerate(labels) if label == class_name]
+    for class_index in range(len(class_names)):
+        indices = [i for i, label in enumerate(labels) if label == class_index]
         if not indices:
-            raise ValueError(f"No replay images found for class {class_name}.")
+            continue
         chosen = rng.choice(indices, size=min(limit, len(indices)), replace=False)
         selected_paths.extend(paths[i] for i in chosen)
         selected_labels.extend([class_index] * len(chosen))
+    if not selected_paths:
+        raise ValueError("No FieldPlant replay images overlap the training classes.")
     return selected_paths, selected_labels
-
-
-def split_field_validation(paths, labels):
-    rng = np.random.default_rng(SEED)
-    training_paths, training_labels = [], []
-    validation_paths, validation_labels = [], []
-    for label in sorted(set(labels)):
-        indices = [i for i, value in enumerate(labels) if value == label]
-        rng.shuffle(indices)
-        validation_count = max(1, round(len(indices) * 0.2))
-        held_out = set(indices[:validation_count])
-        for index in indices:
-            if index in held_out:
-                validation_paths.append(paths[index])
-                validation_labels.append(label)
-            else:
-                training_paths.append(paths[index])
-                training_labels.append(label)
-    return training_paths, training_labels, validation_paths, validation_labels
 
 
 def metrics_for(model, paths, labels, class_names):
@@ -129,24 +92,30 @@ def main():
     tf.keras.utils.set_random_seed(SEED)
     class_names = load_class_names(MODEL_PATH.parent / "class_names.json")
     class_to_index = {name: index for index, name in enumerate(class_names)}
-    with CLASS_MAP_PATH.open(encoding="utf-8") as file:
-        mapping = json.load(file)
-    field_paths, field_labels = read_plantdoc("train", mapping, class_to_index)
-    test_paths, test_labels = read_plantdoc("test", mapping, class_to_index)
-    if not field_paths or not test_paths:
-        raise ValueError("Mapped PlantDoc training and test images are both required.")
-
-    train_field_paths, train_field_labels, val_field_paths, val_field_labels = (
-        split_field_validation(field_paths, field_labels)
+    train_field_paths, train_field_labels = read_split(
+        "plantdoc", "train", class_to_index
     )
-    pv_train_paths, pv_train_names = read_plantvillage_split("train")
-    pv_val_paths, pv_val_names = read_plantvillage_split("validation")
+    val_field_paths, val_field_labels = read_split(
+        "plantdoc", "validation", class_to_index
+    )
+    test_paths, test_labels = read_split("plantdoc", "test", class_to_index)
+    if not train_field_paths or not val_field_paths or not test_paths:
+        raise ValueError(
+            "PlantDoc train, validation, and test splits from train.py are required."
+        )
+
+    replay_train_paths, replay_train_labels = read_split(
+        "fieldplant", "train", class_to_index
+    )
+    replay_val_paths, replay_val_labels = read_split(
+        "fieldplant", "validation", class_to_index
+    )
     rng = np.random.default_rng(SEED)
     replay_paths, replay_labels = sample_by_class(
-        pv_train_paths, pv_train_names, class_names, REPLAY_PER_CLASS, rng
+        replay_train_paths, replay_train_labels, class_names, REPLAY_PER_CLASS, rng
     )
     pv_validation_paths, pv_validation_labels = sample_by_class(
-        pv_val_paths, pv_val_names, class_names, VALIDATION_PER_CLASS, rng
+        replay_val_paths, replay_val_labels, class_names, VALIDATION_PER_CLASS, rng
     )
 
     train_paths = replay_paths + train_field_paths
@@ -155,11 +124,12 @@ def main():
     validation_labels = pv_validation_labels + val_field_labels
     model = tf.keras.models.load_model(MODEL_PATH)
     baseline_test = metrics_for(model, test_paths, test_labels, class_names)
-    base = next(
-        layer for layer in model.layers
-        if isinstance(layer, tf.keras.Model) and layer.name.startswith("mobilenetv2")
+    unfreeze_top_layers(
+        model.get_layer("mobilenetv2_classifier"), trainable_layers=10
     )
-    unfreeze_top_layers(base, trainable_layers=10)
+    unfreeze_top_layers(
+        model.get_layer("efficientnetb0_feature_extractor"), trainable_layers=10
+    )
     model.compile(
         optimizer=tf.keras.optimizers.Adam(learning_rate=2e-6),
         loss=tf.keras.losses.SparseCategoricalCrossentropy(),
@@ -190,11 +160,13 @@ def main():
     )
     adapted = tf.keras.models.load_model(CANDIDATE_PATH)
     report = {
-        "method": "PlantDoc grape training images plus balanced PlantVillage replay",
-        "plantdoc_classes": sorted(set(mapping.values())),
+        "method": "Mapped PlantDoc training images plus FieldPlant replay",
+        "plantdoc_classes": sorted({
+            class_names[index] for index in set(train_field_labels + val_field_labels)
+        }),
         "plantdoc_train_images": len(train_field_paths),
         "plantdoc_validation_images": len(val_field_paths),
-        "plantvillage_replay_images": len(replay_paths),
+        "fieldplant_replay_images": len(replay_paths),
         "epochs_completed": len(history.history["loss"]),
         "plantdoc_validation": metrics_for(
             adapted, val_field_paths, val_field_labels, class_names

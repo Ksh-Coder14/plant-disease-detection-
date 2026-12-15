@@ -1,0 +1,27 @@
+{
+  "plantdoc": {
+    "repository": "https://github.com/pratikkayal/PlantDoc-Dataset",
+    "commit": "5467f6012d78d1c446145d5f582da6096f852ae8",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Singh et al., PlantDoc: A Dataset for Visual Plant Disease Detection, CoDS-COMAD 2020, https://doi.org/10.1145/3371158.3371196"
+  },
+  "fieldplant": {
+    "kaggle_dataset": "https://www.kaggle.com/datasets/manhhoangvan/fieldplant",
+    "kaggle_ref": "manhhoangvan/fieldplant",
+    "kaggle_version": 1,
+    "archive_size_bytes": 5913835395,
+    "image_count": 5156,
+    "class_count": 27,
+    "local_root": "D:/Dataset/FieldPlant",
+    "universe_page": "https://universe.roboflow.com/plant-disease-detection/fieldplant",
+    "workspace": "plant-disease-detection",
+    "project": "fieldplant",
+    "version": 11,
+    "export_format": "yolov8",
+    "license": "Kaggle metadata: Unknown; embedded Roboflow data.yaml: CC BY 4.0",
+    "license_evidence_url": "https://www.kaggle.com/datasets/manhhoangvan/fieldplant",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Moupojou et al., FieldPlant: A Dataset of Field Plant Images for Plant Disease Detection and Classification With Deep Learning, IEEE Access 11 (2023), https://doi.org/10.1109/ACCESS.2023.3263042"
+  }
+}

@@ -1,56 +1,175 @@
-INTERNAL TEST SET
-                                                    precision    recall  f1-score   support
+FIELDPLANT + PLANTDOC/INTERNAL TEST
+                                      precision    recall  f1-score   support
 
-                                Apple___Apple_scab       0.98      0.97      0.97        94
-                                 Apple___Black_rot       0.99      0.99      0.99        93
-                          Apple___Cedar_apple_rust       1.00      1.00      1.00        41
-                                   Apple___healthy       0.99      0.99      0.99       246
-                               Blueberry___healthy       1.00      1.00      1.00       226
-          Cherry_(including_sour)___Powdery_mildew       1.00      0.99      1.00       158
-                 Cherry_(including_sour)___healthy       0.99      0.99      0.99       128
-Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot       0.81      0.95      0.87        77
-                       Corn_(maize)___Common_rust_       1.00      1.00      1.00       179
-               Corn_(maize)___Northern_Leaf_Blight       0.97      0.89      0.93       147
-                            Corn_(maize)___healthy       1.00      0.99      1.00       174
-                                 Grape___Black_rot       0.94      0.99      0.96       177
-                      Grape___Esca_(Black_Measles)       0.99      0.95      0.97       207
-        Grape___Leaf_blight_(Isariopsis_Leaf_Spot)       0.97      0.99      0.98       162
-                                   Grape___healthy       0.89      1.00      0.94        64
-          Orange___Haunglongbing_(Citrus_greening)       1.00      1.00      1.00       826
-                            Peach___Bacterial_spot       1.00      0.99      1.00       344
-                                   Peach___healthy       0.95      1.00      0.97        54
-                     Pepper,_bell___Bacterial_spot       1.00      0.99      0.99       150
-                            Pepper,_bell___healthy       0.99      1.00      0.99       222
-                             Potato___Early_blight       0.99      0.98      0.99       150
-                              Potato___Late_blight       0.95      0.96      0.95       150
-                                  Potato___healthy       0.96      0.96      0.96        23
-                               Raspberry___healthy       1.00      1.00      1.00        55
-                                 Soybean___healthy       1.00      0.99      1.00       764
-                           Squash___Powdery_mildew       1.00      0.99      0.99       275
-                          Strawberry___Leaf_scorch       1.00      0.96      0.98       167
-                              Strawberry___healthy       1.00      1.00      1.00        68
-                           Tomato___Bacterial_spot       0.93      0.97      0.95       319
-                             Tomato___Early_blight       0.90      0.80      0.85       150
-                              Tomato___Late_blight       0.96      0.91      0.94       287
-                                Tomato___Leaf_Mold       0.91      0.95      0.93       143
-                       Tomato___Septoria_leaf_spot       0.95      0.89      0.92       265
-     Tomato___Spider_mites Two-spotted_spider_mite       0.93      0.90      0.92       252
-                              Tomato___Target_Spot       0.78      0.93      0.85       211
-            Tomato___Tomato_Yellow_Leaf_Curl_Virus       1.00      0.97      0.98       803
-                      Tomato___Tomato_mosaic_virus       0.95      0.98      0.96        56
-                                  Tomato___healthy       0.94      0.99      0.96       239
+                     Apple Scab Leaf       0.18      0.70      0.29        10
+                          Apple leaf       0.30      0.67      0.41         9
+                     Apple rust leaf       0.20      0.20      0.20        10
+                    Bell_pepper leaf       0.00      0.00      0.00         8
+               Bell_pepper leaf spot       0.00      0.00      0.00         9
+                      Blueberry leaf       0.29      0.18      0.22        11
+            Cassava Bacterial Blight       0.00      0.00      0.00         3
+             Cassava Brown Leaf Spot       0.30      0.23      0.26        31
+                     Cassava Healthy       0.34      0.90      0.49        60
+                      Cassava Mosaic       0.97      0.41      0.57       273
+                    Cassava Root Rot       0.24      0.64      0.35        11
+                         Cherry leaf       0.25      0.10      0.14        10
+                    Corn Brown Spots       0.19      0.66      0.30        29
+                       Corn Charcoal       0.00      0.00      0.00         0
+            Corn Chlorotic Leaf Spot       0.07      0.75      0.13         4
+                 Corn Gray leaf spot       0.19      0.31      0.24        13
+                        Corn Healthy       0.29      0.55      0.38        20
+                Corn Insects Damages       0.12      1.00      0.22         3
+                         Corn Mildew       0.08      0.33      0.13         6
+           Corn Purple Discoloration       0.33      1.00      0.50         1
+                           Corn Smut       0.67      1.00      0.80         2
+                         Corn Streak       0.36      0.67      0.47        36
+                         Corn Stripe       0.73      0.41      0.52        27
+            Corn Violet Decoloration       0.40      1.00      0.57         2
+                   Corn Yellow Spots       0.17      0.50      0.25         2
+                      Corn Yellowing       0.63      0.83      0.72        70
+                    Corn leaf blight       0.87      0.05      0.10       254
+                      Corn rust leaf       0.39      0.82      0.53        17
+                   Grape___Black_rot       0.58      0.88      0.70         8
+                     Grape___healthy       1.00      0.42      0.59        12
+                          Peach leaf       1.00      0.11      0.20         9
+            Potato leaf early blight       0.25      0.50      0.33         8
+             Potato leaf late blight       1.00      0.12      0.22         8
+                      Raspberry leaf       0.75      0.86      0.80         7
+                       Soyabean leaf       0.28      0.62      0.38         8
+          Squash Powdery mildew leaf       0.36      0.83      0.50         6
+                     Strawberry leaf       0.88      0.88      0.88         8
+                  Tomato Brown Spots       0.93      0.92      0.92       286
+            Tomato Early blight leaf       1.00      0.22      0.36         9
+           Tomato Septoria leaf spot       1.00      0.18      0.31        11
+               Tomato bacterial wilt       0.00      0.00      0.00         0
+                  Tomato blight leaf       0.83      0.55      0.66        62
+                      Tomato healthy       0.48      0.86      0.62        35
+                         Tomato leaf       0.25      0.12      0.17         8
+          Tomato leaf bacterial spot       0.00      0.00      0.00         9
+             Tomato leaf late blight       0.21      0.60      0.31        10
+            Tomato leaf mosaic virus       0.33      0.08      0.13        12
+            Tomato leaf yellow virus       0.78      0.28      0.41        25
+                    Tomato mold leaf       0.15      0.33      0.21         6
+Tomato two spotted spider mites leaf       0.00      0.00      0.00         0
 
-                                          accuracy                           0.97      8146
-                                         macro avg       0.96      0.97      0.97      8146
-                                      weighted avg       0.97      0.97      0.97      8146
+                            accuracy                           0.51      1478
+                           macro avg       0.41      0.47      0.35      1478
+                        weighted avg       0.72      0.51      0.50      1478
 
 
-PLANTDOC EXTERNAL SET
-                   precision    recall  f1-score   support
+FIELDPLANT TEST SET
+                                      precision    recall  f1-score   support
 
-Grape___Black_rot       0.80      0.50      0.62         8
-  Grape___healthy       0.79      0.92      0.85        12
+                     Apple Scab Leaf       0.00      0.00      0.00         0
+                          Apple leaf       0.00      0.00      0.00         0
+                     Apple rust leaf       0.00      0.00      0.00         0
+                    Bell_pepper leaf       0.00      0.00      0.00         0
+               Bell_pepper leaf spot       0.00      0.00      0.00         0
+                      Blueberry leaf       0.00      0.00      0.00         0
+            Cassava Bacterial Blight       0.00      0.00      0.00         3
+             Cassava Brown Leaf Spot       0.30      0.23      0.26        31
+                     Cassava Healthy       0.34      0.90      0.49        60
+                      Cassava Mosaic       0.97      0.41      0.57       273
+                    Cassava Root Rot       0.24      0.64      0.35        11
+                         Cherry leaf       0.00      0.00      0.00         0
+                    Corn Brown Spots       0.20      0.66      0.30        29
+                       Corn Charcoal       0.00      0.00      0.00         0
+            Corn Chlorotic Leaf Spot       0.07      0.75      0.13         4
+                 Corn Gray leaf spot       0.14      0.22      0.17         9
+                        Corn Healthy       0.29      0.55      0.38        20
+                Corn Insects Damages       0.13      1.00      0.23         3
+                         Corn Mildew       0.09      0.33      0.14         6
+           Corn Purple Discoloration       0.33      1.00      0.50         1
+                           Corn Smut       1.00      1.00      1.00         2
+                         Corn Streak       0.37      0.67      0.48        36
+                         Corn Stripe       0.73      0.41      0.52        27
+            Corn Violet Decoloration       0.40      1.00      0.57         2
+                   Corn Yellow Spots       0.17      0.50      0.25         2
+                      Corn Yellowing       0.63      0.83      0.72        70
+                    Corn leaf blight       0.87      0.05      0.10       242
+                      Corn rust leaf       0.23      0.71      0.34         7
+                   Grape___Black_rot       0.00      0.00      0.00         0
+                     Grape___healthy       0.00      0.00      0.00         0
+                          Peach leaf       0.00      0.00      0.00         0
+            Potato leaf early blight       0.00      0.00      0.00         0
+             Potato leaf late blight       0.00      0.00      0.00         0
+                      Raspberry leaf       0.00      0.00      0.00         0
+                       Soyabean leaf       0.00      0.00      0.00         0
+          Squash Powdery mildew leaf       0.00      0.00      0.00         0
+                     Strawberry leaf       0.00      0.00      0.00         0
+                  Tomato Brown Spots       0.94      0.92      0.93       286
+            Tomato Early blight leaf       0.00      0.00      0.00         0
+           Tomato Septoria leaf spot       0.00      0.00      0.00         0
+               Tomato bacterial wilt       0.00      0.00      0.00         0
+                  Tomato blight leaf       0.85      0.55      0.67        62
+                      Tomato healthy       0.52      0.86      0.65        35
+                         Tomato leaf       0.00      0.00      0.00         0
+          Tomato leaf bacterial spot       0.00      0.00      0.00         0
+             Tomato leaf late blight       0.00      0.00      0.00         0
+            Tomato leaf mosaic virus       0.00      0.00      0.00         2
+            Tomato leaf yellow virus       0.78      0.37      0.50        19
+                    Tomato mold leaf       0.00      0.00      0.00         0
+Tomato two spotted spider mites leaf       0.00      0.00      0.00         0
 
-        micro avg       0.79      0.75      0.77        20
-        macro avg       0.79      0.71      0.73        20
-     weighted avg       0.79      0.75      0.75        20
+                            accuracy                           0.54      1242
+                           macro avg       0.21      0.29      0.21      1242
+                        weighted avg       0.77      0.54      0.54      1242
+
+
+PLANTDOC TEST SET
+                                      precision    recall  f1-score   support
+
+                     Apple Scab Leaf       0.26      0.70      0.38        10
+                          Apple leaf       0.30      0.67      0.41         9
+                     Apple rust leaf       0.25      0.20      0.22        10
+                    Bell_pepper leaf       0.00      0.00      0.00         8
+               Bell_pepper leaf spot       0.00      0.00      0.00         9
+                      Blueberry leaf       0.29      0.18      0.22        11
+            Cassava Bacterial Blight       0.00      0.00      0.00         0
+             Cassava Brown Leaf Spot       0.00      0.00      0.00         0
+                     Cassava Healthy       0.00      0.00      0.00         0
+                      Cassava Mosaic       0.00      0.00      0.00         0
+                    Cassava Root Rot       0.00      0.00      0.00         0
+                         Cherry leaf       0.25      0.10      0.14        10
+                    Corn Brown Spots       0.00      0.00      0.00         0
+                       Corn Charcoal       0.00      0.00      0.00         0
+            Corn Chlorotic Leaf Spot       0.00      0.00      0.00         0
+                 Corn Gray leaf spot       0.29      0.50      0.36         4
+                        Corn Healthy       0.00      0.00      0.00         0
+                Corn Insects Damages       0.00      0.00      0.00         0
+                         Corn Mildew       0.00      0.00      0.00         0
+           Corn Purple Discoloration       0.00      0.00      0.00         0
+                           Corn Smut       0.00      0.00      0.00         0
+                         Corn Streak       0.00      0.00      0.00         0
+                         Corn Stripe       0.00      0.00      0.00         0
+            Corn Violet Decoloration       0.00      0.00      0.00         0
+                   Corn Yellow Spots       0.00      0.00      0.00         0
+                      Corn Yellowing       0.00      0.00      0.00         0
+                    Corn leaf blight       0.00      0.00      0.00        12
+                      Corn rust leaf       0.64      0.90      0.75        10
+                   Grape___Black_rot       0.58      0.88      0.70         8
+                     Grape___healthy       1.00      0.42      0.59        12
+                          Peach leaf       1.00      0.11      0.20         9
+            Potato leaf early blight       0.27      0.50      0.35         8
+             Potato leaf late blight       1.00      0.12      0.22         8
+                      Raspberry leaf       0.75      0.86      0.80         7
+                       Soyabean leaf       0.28      0.62      0.38         8
+          Squash Powdery mildew leaf       0.71      0.83      0.77         6
+                     Strawberry leaf       0.88      0.88      0.88         8
+                  Tomato Brown Spots       0.00      0.00      0.00         0
+            Tomato Early blight leaf       1.00      0.22      0.36         9
+           Tomato Septoria leaf spot       1.00      0.18      0.31        11
+               Tomato bacterial wilt       0.00      0.00      0.00         0
+                  Tomato blight leaf       0.00      0.00      0.00         0
+                      Tomato healthy       0.00      0.00      0.00         0
+                         Tomato leaf       0.25      0.12      0.17         8
+          Tomato leaf bacterial spot       0.00      0.00      0.00         9
+             Tomato leaf late blight       0.27      0.60      0.38        10
+            Tomato leaf mosaic virus       0.33      0.10      0.15        10
+            Tomato leaf yellow virus       0.00      0.00      0.00         6
+                    Tomato mold leaf       0.15      0.33      0.21         6
+Tomato two spotted spider mites leaf       0.00      0.00      0.00         0
+
+                            accuracy                           0.36       236
+                           macro avg       0.24      0.20      0.18       236
+                        weighted avg       0.44      0.36      0.32       236

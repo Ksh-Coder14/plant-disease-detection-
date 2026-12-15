@@ -1,18 +1,67 @@
 {
+  "model": "plant_disease_efficientnetb0_mobilenetv2",
+  "model_checkpoint_mtime_ns": 1797257737055203300,
+  "internal_validation": {
+    "dataset": "validation",
+    "images_evaluated": 1471,
+    "raw_class_accuracy": 0.5023793337865398,
+    "accuracy": 0.5023793337865398,
+    "macro_precision": 0.4538118630263251,
+    "macro_recall": 0.47943586351496315,
+    "macro_f1": 0.39984383349507685
+  },
   "internal_test": {
-    "dataset": "PlantVillage/internal test",
-    "images_evaluated": 8146,
-    "accuracy": 0.9706604468450774,
-    "macro_precision": 0.9629678812262604,
-    "macro_recall": 0.9688942892977398,
-    "macro_f1": 0.9652388038044256
+    "dataset": "fieldplant + plantdoc/internal test",
+    "images_evaluated": 1478,
+    "raw_class_accuracy": 0.5094722598105548,
+    "accuracy": 0.5094722598105548,
+    "macro_precision": 0.4385461476626814,
+    "macro_recall": 0.49481653880016935,
+    "macro_f1": 0.37203611148441185
+  },
+  "source_validation": {
+    "fieldplant": {
+      "dataset": "fieldplant/validation",
+      "images_evaluated": 1119,
+      "raw_class_accuracy": 0.5379803395889187,
+      "accuracy": 0.5379803395889187,
+      "macro_precision": 0.4116770469044877,
+      "macro_recall": 0.5414650846267022,
+      "macro_f1": 0.3987499223282218
+    },
+    "plantdoc": {
+      "dataset": "plantdoc/validation",
+      "images_evaluated": 352,
+      "raw_class_accuracy": 0.38920454545454547,
+      "accuracy": 0.38920454545454547,
+      "macro_precision": 0.5259073849904723,
+      "macro_recall": 0.4039687461804335,
+      "macro_f1": 0.4068462511441146
+    }
+  },
+  "source_test": {
+    "fieldplant": {
+      "dataset": "fieldplant/test",
+      "images_evaluated": 1242,
+      "raw_class_accuracy": 0.538647342995169,
+      "accuracy": 0.538647342995169,
+      "macro_precision": 0.4232799056046084,
+      "macro_recall": 0.5816070644698733,
+      "macro_f1": 0.41007826022641863
+    },
+    "plantdoc": {
+      "dataset": "plantdoc/test",
+      "images_evaluated": 236,
+      "raw_class_accuracy": 0.3559322033898305,
+      "accuracy": 0.3559322033898305,
+      "macro_precision": 0.43520426761167497,
+      "macro_recall": 0.3714486131152798,
+      "macro_f1": 0.33176322213104137
+    }
   },
   "plantdoc_external": {
-    "dataset": "PlantDoc/external",
-    "images_evaluated": 20,
-    "accuracy": 0.75,
-    "macro_precision": 0.7928571428571429,
-    "macro_recall": 0.7083333333333333,
-    "macro_f1": 0.7307692307692308
-  }
+    "status": "not_evaluated",
+    "reason": "PlantDoc folder not supplied or evaluation skipped."
+  },
+  "model_checkpoint_sha256": "2d475a829995673b6683d7361c75c28fed992aaba6458359596307e3e15e184a"
 }
