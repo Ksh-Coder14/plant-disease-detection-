@@ -71,3 +71,7 @@ The default initialization loads ImageNet weights for both backbones. If those w
 | `requirements-datasets.txt` | Training dependencies plus the optional Roboflow downloader |
 
 Scores are dataset- and split-specific, are not calibrated probabilities, and do not guarantee diagnosis. Verify the class mapping and dataset terms before using or redistributing any data.
+
+## Streamlit Community Cloud deployment
+
+Deploy `app.py` from the `nishithgopal-efficientnet-mobilenet-training` branch with Python 3.12 selected in Advanced settings. The evaluated checkpoint and inference path use TensorFlow 2.18.1; keep this version fixed for reproducible predictions. The reported deployment failure used Python 3.14, which has no compatible TensorFlow 2.18.1 wheel. Community Cloud does not let an existing app change Python versions in place, so create a replacement app with Python 3.12 (or delete and redeploy the existing app after saving its URL/settings). Do not switch to a newer TensorFlow version as a workaround without re-evaluating the model.
